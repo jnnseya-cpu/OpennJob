@@ -1,0 +1,81 @@
+name: Security
+
+# Finds known vulnerabilities and committed secrets on every change, and once a week
+# on its own so a newly disclosed vulnerability in an unchanged dependency is caught
+# too. This is the automated half of security: CI (ci.yml) proves the code still works;
+# this proves it is not carrying a known hole.
+#
+# It does not replace a human security review or a real penetration test. It catches the
+# known and the published. The unknown still needs people: see SECURITY.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Monday 06:17 UTC. An odd minute so it is not queued behind every other job on the hour.
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+
+      # HARD GATE: a known high or critical vulnerability in a dependency that ships to
+      # production (--omit=dev) fails the build. These are the ones an attacker can reach.
+      - name: No high/critical vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      # ADVISORY: dev, build and test dependencies are reported for awareness but do not
+      # fail the build — a vulnerability in the test runner is not shipped to anyone.
+      # Dependabot still opens a PR to fix them.
+      - name: Report vulnerabilities in dev dependencies (advisory)
+        run: npm audit || true
+
+      # The Python tool, same idea.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Audit the career-agent Python dependencies (advisory)
+        working-directory: career-agent
+        run: |
+          python -m pip install --quiet pip-audit
+          python -m pip-audit -r requirements.txt || true
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The whole history, so a secret committed and later deleted is still found.
+          fetch-depth: 0
+
+      # Downloads the gitleaks release binary (no third-party action, no licence key) and
+      # scans every commit for anything shaped like a key, token or password. The repo rule
+      # is that none of this is ever committed; this is the net under that rule.
+      - name: Scan the full git history for committed secrets
+        run: |
+          set -euo pipefail
+          VERSION=8.21.2
+          curl -fsSL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks detect --source . --redact --verbose --exit-code 1
