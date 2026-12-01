@@ -6,7 +6,7 @@ import { CREDENTIAL_IDS, NOTIFICATION_CATALOGUE, PACK_IDS, REGION_IDS, WORK_RIGH
 /** Validates a request body/query against a zod schema; replies 400 with the list of problems. */
 @Injectable()
 export class ZodPipe<T> implements PipeTransform<unknown, T> {
-  constructor(private readonly schema: z.ZodType<T, z.ZodTypeDef, unknown>) {}
+  constructor(private readonly schema: z.ZodType<T, unknown>) {}
 
   transform(value: unknown): T {
     const result = this.schema.safeParse(value);
@@ -124,7 +124,7 @@ export const passportSchema = z
             requiresSponsorship: z.boolean(),
             basis: z.enum(WORK_RIGHTS_BASES),
             documentExpires: isoDate.optional(),
-            confirmed: z.literal(true, { errorMap: () => ({ message: 'tick to confirm these answers are true and you hold this document' }) }),
+            confirmed: z.literal(true, { error: 'tick to confirm these answers are true and you hold this document' }),
           })
           .strict(),
       )
