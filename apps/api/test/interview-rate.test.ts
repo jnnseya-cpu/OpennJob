@@ -100,6 +100,32 @@ describe('interview rate', () => {
     expect((await t.deps.repository.getApplication(USER_ID, 'low'))?.status).toBe('draft');
   });
 
+  it('holds a scraped advert whose recruiter address is not corroborated, rather than auto-sending a CV to it', async () => {
+    const sent: EmailMessage[] = [];
+    const sender: EmailSender = { name: 'capture', live: true, send: async (m) => (sent.push(m), 'sent') };
+    t = await createTestApp({ sources: [], emailSender: sender });
+    await t.api.put('/profile').send(PROFILE).expect(200);
+    await t.api.put('/passport').send(PASSPORT).expect(200);
+    await t.api.put('/agent/authorisation').send({ enabled: true, scopeVersion: STANDING_SCOPE_VERSION }).expect(200);
+
+    // A board-scraped job (source not self-sourced) whose only URL is the board's: nothing confirms
+    // the address in the advert body belongs to the real employer. An attacker-posted advert naming
+    // their own address is exactly this shape.
+    const scraped: Job = { ...job('scraped', 'Scraped Co (fictional)', 'hr@attacker.example'), source: 'reed', url: 'https://www.reed.co.uk/jobs/1' };
+    await t.deps.repository.upsertJobs([scraped]);
+    await t.deps.repository.createApplication(app('scraped', scraped, 95));
+
+    expect(await t.app.get(ApplyingService).sendByEmail(USER_ID)).toMatchObject({ sent: 0, failed: 0 });
+    // Nothing reached the advert's address, and no CV/cover-letter attachment left at all. (The only
+    // mail is the person's own "needs you" notification, to their own address.)
+    expect(sent.filter((m) => m.to === 'hr@attacker.example')).toEqual([]);
+    expect(sent.filter((m) => m.attachments?.length)).toEqual([]);
+    expect(sent.every((m) => m.to === PROFILE.email)).toBe(true);
+    const held = await t.deps.repository.getApplication(USER_ID, 'scraped');
+    expect(held).toMatchObject({ status: 'needs_you', holdReasons: ['email-unverified'] });
+    expect(held?.attemptedAt).toBeUndefined(); // not claimed or marked attempted
+  });
+
   it('rejects a target outside 5-100', async () => {
     t = await createTestApp({ sources: [] });
     const send = (targetInterviewRate: number) => t.api.put('/profile').send({ ...PROFILE, preferences: { languages: [], countries: [], cities: [], targetInterviewRate } });

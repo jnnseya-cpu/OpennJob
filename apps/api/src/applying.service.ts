@@ -15,6 +15,7 @@ import {
   cvPdf,
   escapeHtml,
   recruiterEmailIn,
+  autoSendRecruiterEmail,
   customAnswers,
   inferPlace,
   screeningFillValues,
@@ -217,6 +218,7 @@ export class ApplyingService {
       const name = `${a.jobTitle} (${a.employer})`;
       if (a.mode !== 'auto') why.push(`${name} was prepared in ${a.mode === 'review' ? 'Review all' : 'Hybrid'} mode: choose Auto at the top of OpennJob and press Run agent`);
       else if (a.traceFailures?.length || a.holdReasons?.includes('trace-check')) why.push(`${name} waits for you: a sentence in its documents could not be matched to your CV. Open it on the Tracker, read it, and press Approve`);
+      else if (a.holdReasons?.includes('email-unverified')) why.push(`${name} names a recruiter's e-mail OpennJob could not confirm belongs to the employer, so it was not sent automatically. Open it on the Tracker and send it yourself if the address is right`);
       else if (a.holdReasons?.length) why.push(`${name} waits for you (${a.holdReasons.join(', ')}). Open it on the Tracker`);
       else why.push(`${name} is under your automatic bar of ${await this.raisedBar(userId)}%`);
     }
@@ -294,8 +296,21 @@ export class ApplyingService {
       const block = await this.blocked(userId);
       if (block) return { sent, failed, wait: block.wait };
       const job = await this.deps.repository.getJob(candidate.jobId);
-      const to = job ? recruiterEmailIn(job.description) : undefined;
-      if (!job || !to) continue;
+      if (!job) continue;
+      const to = autoSendRecruiterEmail(job);
+      if (!to) {
+        // An address was in the advert but could not be corroborated as the employer's own (a scraped
+        // advert's body is attacker-influenceable). Rather than auto-send the person's CV and contact
+        // details to an unverified destination, hold it: they send it by hand in review/hybrid.
+        if (recruiterEmailIn(job.description)) {
+          const held = await this.deps.repository.getApplication(userId, candidate.id);
+          if (held && ApplyingService.queueable(held) && !held.holdReasons?.includes('email-unverified')) {
+            await this.deps.repository.updateApplication(withHolds(held, ['email-unverified']));
+            await this.emit(userId, 'application.needs_you', { applicationId: held.id, reasons: 1 });
+          }
+        }
+        continue;
+      }
       // Read again just before sending: the person may have edited, paused or approved it meanwhile.
       const application = await this.deps.repository.getApplication(userId, candidate.id);
       if (!application || !ApplyingService.queueable(application)) continue;

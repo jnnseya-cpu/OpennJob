@@ -1,3 +1,4 @@
+import { noRouteReason } from './adapters';
 import type { Job, Profile } from './types';
 
 /**
@@ -21,6 +22,60 @@ export function recruiterEmailIn(text: string): string | undefined {
     if (NOT_A_RECRUITER.test(local) || BOARD_DOMAINS.test(domain)) continue;
     if (/\.(png|jpe?g|gif|svg|webp)$/i.test(address)) continue;
     return address;
+  }
+  return undefined;
+}
+
+/**
+ * Sources whose adverts the person curated themselves, so the address in them is their own trust
+ * decision: a job they pasted from a link ('link') or one that reached OpennJob through the
+ * employer feed ('employer'). Every other source is scraped from a public board, where the advert
+ * body — and so any e-mail address in it — is controlled by whoever posted it.
+ */
+const SELF_SOURCED: ReadonlySet<Job['source']> = new Set(['link', 'employer']);
+
+/** The last two labels of a host, or the last three for a known two-level public suffix (co.uk, …). */
+const TWO_LEVEL_SUFFIX = new Set([
+  'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'net.uk', 'sch.uk', 'nhs.uk',
+  'com.au', 'net.au', 'org.au', 'co.nz', 'org.nz', 'co.za', 'co.in', 'com.sg', 'co.jp', 'com.br', 'com.mx', 'com.tr',
+]);
+function registrableDomain(host: string): string {
+  const parts = host.toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
+  if (parts.length <= 2) return parts.join('.');
+  const lastTwo = parts.slice(-2).join('.');
+  return TWO_LEVEL_SUFFIX.has(lastTwo) ? parts.slice(-3).join('.') : lastTwo;
+}
+function employerHost(url: string | undefined): string | undefined {
+  // Only the employer's own site corroborates an address: not a job board, an aggregator, or a
+  // known application-system host (greenhouse.io, a Workday tenant, …), whose domain is the vendor's.
+  if (!url || noRouteReason(url) !== 'unknown-site') return undefined;
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The recruiter address an advert may be AUTO-sent to, or undefined when it cannot be corroborated.
+ *
+ * The advert body is attacker-influenceable on a scraped job, so the address alone is never trusted
+ * for automatic sending (it would be a way to make OpennJob e-mail a person's CV and contact details
+ * to any address a hostile advert names). It is accepted only when either the person curated the
+ * advert themselves (a self-sourced job), or the address's registrable domain matches the employer's
+ * own application URL on the job. Otherwise the queue holds the application and the person sends it
+ * by hand in review/hybrid. Owner sign-off, 12 December 2026.
+ */
+export function autoSendRecruiterEmail(job: Pick<Job, 'source' | 'description' | 'url' | 'applyUrl'>): string | undefined {
+  const address = recruiterEmailIn(job.description);
+  if (!address) return undefined;
+  if (SELF_SOURCED.has(job.source)) return address;
+  const domain = address.split('@')[1];
+  if (!domain) return undefined;
+  const want = registrableDomain(domain);
+  for (const url of [job.applyUrl, job.url]) {
+    const host = employerHost(url);
+    if (host && registrableDomain(host) === want) return address;
   }
   return undefined;
 }

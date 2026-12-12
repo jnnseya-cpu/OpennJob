@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { advertReference, applicationEmail, coverLetterFileName, coverLetterPdf, coverLetterText, cvPdf, recruiterEmailIn } from '../src';
+import { advertReference, applicationEmail, autoSendRecruiterEmail, coverLetterFileName, coverLetterPdf, coverLetterText, cvPdf, recruiterEmailIn } from '../src';
+import type { Job } from '../src';
+
+/** A job carrying only the fields autoSendRecruiterEmail reads. */
+const job = (over: Partial<Pick<Job, 'source' | 'description' | 'url' | 'applyUrl'>>): Pick<Job, 'source' | 'description' | 'url' | 'applyUrl'> => ({
+  source: 'greenhouse',
+  description: 'A fictional vacancy. Send your CV to recruitment@acme-care.example.',
+  url: 'https://boards.greenhouse.io/acmecare/jobs/1',
+  ...over,
+});
 
 /** Applications by e-mail. Fictional people, recruiters and employers only. */
 describe('the recruiter address in an advert', () => {
@@ -13,6 +22,30 @@ describe('the recruiter address in an advert', () => {
     expect(recruiterEmailIn('Apply via apply@reed.co.uk or support@adzuna.co.uk')).toBeUndefined();
     expect(recruiterEmailIn('logo@2x.png')).toBeUndefined();
     expect(recruiterEmailIn('No address in this advert.')).toBeUndefined();
+  });
+
+  it('auto-sends only to a corroborated address, holding a scraped advert whose address is not the employer\'s', () => {
+    // A board-scraped job whose only URL is the board's: the advert body (and its address) is
+    // controlled by whoever posted it, so there is nothing to confirm the address is the employer's.
+    expect(autoSendRecruiterEmail(job({}))).toBeUndefined();
+
+    // Corroborated: the employer's own application URL shares the address's registrable domain.
+    expect(autoSendRecruiterEmail(job({ applyUrl: 'https://careers.acme-care.example/apply/1' }))).toBe('recruitment@acme-care.example');
+    // A sub-domained employer site still corroborates (same registrable domain).
+    expect(autoSendRecruiterEmail(job({ description: 'Apply: jobs@acme-care.co.uk', url: 'https://www.acme-care.co.uk/vacancies/1' }))).toBe('jobs@acme-care.co.uk');
+    // A different employer domain does not corroborate: held.
+    expect(autoSendRecruiterEmail(job({ applyUrl: 'https://careers.somewhere-else.example/apply/1' }))).toBeUndefined();
+
+    // Self-sourced jobs are the person's own trust decision, so the address is accepted as given.
+    expect(autoSendRecruiterEmail(job({ source: 'link' }))).toBe('recruitment@acme-care.example');
+    expect(autoSendRecruiterEmail(job({ source: 'employer' }))).toBe('recruitment@acme-care.example');
+
+    // No address in the advert, or only a filtered one: nothing to send either way.
+    expect(autoSendRecruiterEmail(job({ source: 'link', description: 'Apply on our website.' }))).toBeUndefined();
+    expect(autoSendRecruiterEmail(job({ source: 'link', description: 'Apply: noreply@acme-care.example' }))).toBeUndefined();
+
+    // An application-system host (the ATS vendor's domain), not the employer's, never corroborates.
+    expect(autoSendRecruiterEmail(job({ description: 'Apply: team@greenhouse.io', applyUrl: 'https://boards.greenhouse.io/acmecare/jobs/1' }))).toBeUndefined();
   });
 
   it('reads the job reference when the advert states one', () => {
