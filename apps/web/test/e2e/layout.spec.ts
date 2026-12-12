@@ -44,8 +44,13 @@ test('on a laptop the page uses the width, the tabs are in the top bar, and card
   expect(await tabs.evaluate((el) => el.closest('header') !== null && getComputedStyle(el).position)).toBe('static');
   expect((await tabs.boundingBox())?.y ?? 999).toBeLessThan(200);
   const cards = page.locator('main .cols > .card');
-  const [a, b] = [await cards.nth(0).boundingBox(), await cards.nth(2).boundingBox()];
-  expect(Math.abs((a?.x ?? 0) - (b?.x ?? 0))).toBeGreaterThan(300); // a second column exists
+  const count = await cards.count();
+  expect(count).toBeGreaterThanOrEqual(2);
+  const xs: number[] = [];
+  for (let i = 0; i < count; i++) xs.push(Math.round((await cards.nth(i).boundingBox())?.x ?? 0));
+  const columns = [...new Set(xs)].sort((m, n) => m - n); // the cards flow into columns; find their left edges
+  expect(columns.length).toBeGreaterThanOrEqual(2); // a second column exists
+  expect((columns.at(-1) ?? 0) - (columns[0] ?? 0)).toBeGreaterThan(300); // and the columns sit side by side
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
 });
 

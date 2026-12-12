@@ -55,7 +55,7 @@ test('an application with no automatic route is listed for the person to apply, 
   // The fictional advert gives no recruiter address and its site is not enabled: nothing can send it.
   await expect(page.getByTestId('outgoing')).toHaveCount(0);
   const mine = page.getByTestId('no-route');
-  await expect(mine).toContainText('Ready, but you apply · 1');
+  await expect(mine).toContainText('To apply yourself · 1');
   await expect(mine.getByRole('link', { name: 'Open advert' })).toHaveAttribute('target', '_blank');
   // It says why, and takes the employer's own application page: then the reason is the system switch.
   await expect(mine.getByTestId('no-route-reason')).toContainText('does not know this site');
