@@ -154,6 +154,13 @@ hold them, whatever a task seems to ask. If a request conflicts with one, stop a
    standing authorisation whose wording names this route, with a verified address, no pause
    and within the daily limit; each application is claimed once and a refused message is held,
    never retried. No form is involved, so no declaration is answered.
+   **Corroboration (owner decision OD-7, 12 December 2026):** auto mode e-mails the recruiter
+   address only when it is corroborated (`autoSendRecruiterEmail` in `email-apply.ts`): the
+   person sourced the advert themselves (a `link` or `employer` job), or the address's
+   registrable domain matches the employer's own application URL on the job (not a board,
+   aggregator or application-system host). A scraped advert's body is attacker-influenceable, so
+   an uncorroborated address is never auto-sent to: the application is held (`email-unverified`,
+   status `needs_you`) and the person sends it by hand. Review and hybrid are unchanged.
 4. **No CAPTCHA solving and no bot-evasion.** On a CAPTCHA or a login wall the agent
    stops and says why. No proxy rotation, fingerprint spoofing, stealth plugins, headless
    detection workarounds, or anything meant to get past a site's defences.
