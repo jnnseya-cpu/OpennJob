@@ -191,19 +191,23 @@ export const minScoreSchema = z
 
 const packId = z.enum(PACK_IDS as [string, ...string[]]);
 
-export const questionQuerySchema = z.object({
-  role: z.enum(['nurse', 'hca', 'support-worker']).optional(),
-  category: z.enum(['values', 'clinical']).optional(),
-  pack: packId.optional(),
-});
+export const questionQuerySchema = z
+  .object({
+    role: z.enum(['nurse', 'hca', 'support-worker']).optional(),
+    category: z.enum(['values', 'clinical']).optional(),
+    pack: packId.optional(),
+  })
+  .strict();
 
 /** Optional filters on GET /jobs/matches. `min` is validated separately. */
-export const matchFilterSchema = z.object({
-  min: z.unknown().optional(),
-  pack: packId.optional(),
-  region: z.enum(REGION_IDS as [string, ...string[]]).optional(),
-  country: countryCode.optional(),
-});
+export const matchFilterSchema = z
+  .object({
+    min: z.unknown().optional(),
+    pack: packId.optional(),
+    region: z.enum(REGION_IDS as [string, ...string[]]).optional(),
+    country: countryCode.optional(),
+  })
+  .strict();
 
 export const agentRunSchema = z.object({ mode: z.enum(['review', 'hybrid', 'auto']).default('hybrid') }).strict();
 
@@ -288,6 +292,44 @@ export type InterviewFeedbackInput = z.infer<typeof interviewFeedbackSchema>;
 const httpUrl = z.string().trim().url().max(2000).refine((v) => /^https?:\/\//i.test(v), 'must be an http(s) URL');
 const sha256Hex = z.string().regex(/^[0-9a-f]{64}$/, 'must be a SHA-256 hex digest');
 
+/**
+ * A host that must never be a target address: loopback, cloud-metadata/link-local (169.254/16),
+ * and the private IPv4/IPv6 ranges. A legitimate employer application page is never one of these.
+ * Blocking them here keeps an attacker from storing an internal address as an application URL, so
+ * the invariant holds even if something ever fetches these URLs server-side (defence in depth).
+ */
+export function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost' || h.endsWith('.localhost')) return true;
+  if (h === '::1' || h === '::' || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h) || h.startsWith('::ffff:')) return true;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (m) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a === 0 || a === 127 || a === 10) return true;
+    if (a === 169 && b === 254) return true; // link-local incl. cloud metadata 169.254.169.254
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // carrier-grade NAT
+  }
+  return false;
+}
+
+/** An https:// URL that does not point at a private or internal address. */
+const publicHttpsUrl = z
+  .string()
+  .trim()
+  .url()
+  .max(2000)
+  .refine((u) => u.startsWith('https://'), 'an https:// address')
+  .refine((u) => {
+    try {
+      return !isPrivateHost(new URL(u).hostname);
+    } catch {
+      return false;
+    }
+  }, 'must not point to a private or internal address');
+
 /** APP-7: what proves an application was sent. The site's own confirmation text is required. */
 export const receiptSchema = z
   .object({
@@ -366,12 +408,12 @@ export type QuestionAnswerInput = z.infer<typeof questionAnswerSchema>;
 export type ApplicationSystemInput = z.infer<typeof applicationSystemSchema>;
 
 /** The employer's own application page for a job found on a job board (https only). */
-export const applyUrlSchema = z.object({ url: z.string().trim().url().max(2000).refine((u) => u.startsWith('https://'), 'an https:// address') }).strict();
+export const applyUrlSchema = z.object({ url: publicHttpsUrl }).strict();
 export type ApplyUrlInput = z.infer<typeof applyUrlSchema>;
 /** A job the person found themselves: its application page and the advert as they copied it. */
 export const fromLinkSchema = z
   .object({
-    url: z.string().trim().url().max(2000).refine((u) => u.startsWith('https://'), 'an https:// address'),
+    url: publicHttpsUrl,
     title: z.string().trim().min(2).max(200),
     employer: z.string().trim().min(2).max(200),
     location: z.string().trim().max(200).optional(),

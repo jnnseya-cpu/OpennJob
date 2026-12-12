@@ -13,6 +13,10 @@ const REFRESH_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 /** A refresh token used again within this long is a second tab, not a copied token. */
 const REUSE_GRACE_MS = 60_000;
 const RESET_TTL_MS = 60 * 60 * 1000;
+/** At most this many password-reset e-mails per address per window, so a victim cannot be flooded
+ * with reset mail and the endpoint cannot be used to enumerate accounts at volume. */
+const RESET_REQUEST_WINDOW_MS = 60 * 60 * 1000;
+const RESET_REQUESTS_PER_WINDOW = 3;
 const tokenHash = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
 
 /** What the API says about an account. Never the password hash. */
@@ -178,7 +182,12 @@ export class AccountService {
 
   /** ACC-3: always the same reply, so the answer never says whether an address has an account. */
   async forgotPassword(input: ForgotPasswordInput) {
-    const user = await this.deps.repository.getUserByEmail(input.email);
+    // A tight per-address cap (independent of the login limiter), counted for every address whether
+    // or not it has an account: it bounds how many reset e-mails one address can be sent (no flooding
+    // a victim) and how fast the endpoint can be probed. Over the cap, the reply is unchanged.
+    const windowStart = new Date(Math.floor(this.deps.clock().getTime() / RESET_REQUEST_WINDOW_MS) * RESET_REQUEST_WINDOW_MS).toISOString();
+    const withinCap = (await this.deps.repository.hitRateLimit(`reset-req:${input.email}`, windowStart)) <= RESET_REQUESTS_PER_WINDOW;
+    const user = withinCap ? await this.deps.repository.getUserByEmail(input.email) : undefined;
     if (user) {
       const token = await this.newToken(user.id, 'reset-password', RESET_TTL_MS);
       const link = this.link('reset-password', token);
@@ -188,6 +197,10 @@ export class AccountService {
         ...(link ? { linkUrl: link } : {}),
       });
       await this.deps.eventBus.publish({ id: this.deps.newId(), type: 'auth.password_reset_requested', userId: user.id, occurredAt: this.now(), payload: {} });
+    } else {
+      // Comparable throwaway work when there is no account, so the response time does not by itself
+      // reveal whether the address is registered.
+      tokenHash(randomBytes(32).toString('base64url'));
     }
     return { sent: true };
   }
@@ -207,6 +220,9 @@ export class AccountService {
     await this.deps.repository.updatePasswordHash(userId, hash);
     // Every "keep me signed in" device has to sign in again with the new password.
     await this.deps.repository.revokeAuthTokens(userId, 'refresh', this.now());
+    // Any other outstanding reset links are spent too: a second e-mail, or an earlier one that
+    // was exposed or forwarded, cannot set the password again now that this reset has succeeded.
+    await this.deps.repository.revokeAuthTokens(userId, 'reset-password', this.now());
     // Following the link proves the address too.
     if (!user.emailVerifiedAt) await this.deps.repository.markEmailVerified(userId, this.now());
     await this.deps.eventBus.publish({ id: this.deps.newId(), type: 'account.password_changed', userId, occurredAt: this.now(), payload: {} });

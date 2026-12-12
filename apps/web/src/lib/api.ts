@@ -34,10 +34,27 @@ export interface Session {
 
 let basePromise: Promise<string> | undefined;
 
+/**
+ * The access token is sent to this address, so it must be one we trust: https, or http only for
+ * localhost. A poisoned /opennjob-config.json cannot redirect tokens to an http:// attacker origin
+ * — an unusable value falls back to the safe default. (The extension popup enforces the same rule.)
+ */
+export function safeApiBase(candidate: string): string | undefined {
+  const base = candidate.trim().replace(/\/+$/, '');
+  try {
+    const u = new URL(base);
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && local)) return base;
+  } catch {
+    /* not a URL */
+  }
+  return undefined;
+}
+
 export function apiBase(): Promise<string> {
   basePromise ??= fetch('/opennjob-config.json', { cache: 'no-store' })
     .then((r): Promise<{ apiBase?: unknown }> | { apiBase?: unknown } => (r.ok ? (r.json() as Promise<{ apiBase?: unknown }>) : {}))
-    .then((c) => (typeof c.apiBase === 'string' && c.apiBase.trim() ? c.apiBase.trim().replace(/\/+$/, '') : DEFAULT_API_BASE))
+    .then((c) => (typeof c.apiBase === 'string' ? (safeApiBase(c.apiBase) ?? DEFAULT_API_BASE) : DEFAULT_API_BASE))
     .catch(() => DEFAULT_API_BASE);
   return basePromise;
 }

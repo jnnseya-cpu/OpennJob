@@ -290,6 +290,34 @@ describe('ACC-3: password reset by a one-time link; the reset ends every earlier
     await t.as(fresh.accessToken).get('/account').expect(200);
     expect((await t.deps.repository.listEvents(USER_ID)).map((e) => e.type)).toContain('account.password_changed');
   });
+
+  it('caps reset e-mails per address, so one address cannot be flooded or endlessly probed', async () => {
+    const sender = capturing();
+    t = await createTestApp({ sources: [], emailSender: sender });
+    // Four requests for the registered address inside the one-hour window; only three send a link.
+    for (let i = 0; i < 4; i += 1) await t.raw().post('/auth/password/forgot').send({ email: USER_EMAIL }).expect(200);
+    expect(sender.sent.filter((m) => m.to === USER_EMAIL)).toHaveLength(3);
+    // The reply is identical whether or not a link was actually sent (no signal of the cap).
+    const over = (await t.raw().post('/auth/password/forgot').send({ email: USER_EMAIL }).expect(200)).body;
+    expect(over).toEqual({ sent: true });
+  });
+
+  it('a successful reset also spends every other outstanding reset link for that account', async () => {
+    const sender = capturing();
+    t = await createTestApp({ sources: [], emailSender: sender });
+    const codes = () => sender.sent.filter((m) => m.to === USER_EMAIL).map((m) => /code: ([A-Za-z0-9_-]{32,128})/.exec(m.text)?.[1]).filter(Boolean) as string[];
+    // Two reset links are requested (e.g. the person clicked "forgot" twice, or an old mail lingers).
+    await t.raw().post('/auth/password/forgot').send({ email: USER_EMAIL }).expect(200);
+    await t.raw().post('/auth/password/forgot').send({ email: USER_EMAIL }).expect(200);
+    const [first, second] = codes();
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    expect(first).not.toBe(second);
+    // Using the first link succeeds...
+    await t.raw().post('/auth/password/reset').send({ token: first, password: 'a brand new fictional passphrase' }).expect(200);
+    // ...and the second, still-unused link is now dead: it cannot set the password a second time.
+    await t.raw().post('/auth/password/reset').send({ token: second, password: 'yet another fictional passphrase' }).expect(400);
+  });
 });
 
 describe('PRO-1: a CV uploaded as PDF or Word becomes text the person checks; the file is not stored', () => {
