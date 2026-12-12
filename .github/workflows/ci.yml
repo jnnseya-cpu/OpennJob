@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the latest runner image (Ubuntu 26.04) has no Playwright-supported
+    # Chromium build for the pinned @playwright/test, so `playwright install` fails there. 24.04 is
+    # the newest image that build supports. Revisit when @playwright/test is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     services:

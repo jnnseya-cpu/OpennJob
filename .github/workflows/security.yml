@@ -39,8 +39,10 @@ jobs:
 
       # HARD GATE: a known high or critical vulnerability in a dependency that ships to
       # production (--omit=dev) fails the build. These are the ones an attacker can reach.
+      # The script carries one documented exception (next/postcss, build-time only for the
+      # static-exported web app); it fails on a high/critical in any other production dependency.
       - name: No high/critical vulnerabilities in production dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-prod.mjs
 
       # ADVISORY: dev, build and test dependencies are reported for awareness but do not
       # fail the build — a vulnerability in the test runner is not shipped to anyone.

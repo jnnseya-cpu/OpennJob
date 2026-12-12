@@ -1,0 +1,25 @@
+# gitleaks configuration for the Secret scan job (.github/workflows/security.yml).
+#
+# The repo rule (CLAUDE.md rule 6) is that no real secret is ever committed, and that every sample
+# person, password, token and employer in the tests and examples is clearly fictional. gitleaks is
+# the net under that rule for REAL secrets; this config stops it tripping over the FICTIONAL values
+# that the rule requires the tests to contain (e.g. a test registration's made-up passphrase, which
+# its generic-api-key heuristic flags). The allowlist is scoped to test and example files only, so a
+# real secret committed anywhere in the shipped code or in configuration is still caught.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fictional test and example data only (CLAUDE.md rule 6); real code and config stay scanned."
+paths = [
+  '''.*/test/.*''',
+  '''.*/tests/.*''',
+  '''.*\.test\.ts$''',
+  '''.*\.spec\.ts$''',
+  '''.*/test/fixtures/.*''',
+  '''.*\.example\.(json|ts|js)$''',
+  '''(^|/)\.env\.example$''',
+  '''(^|/)env\.production\.example$''',
+  '''(^|/).*\.example\.json$''',
+]

@@ -61,6 +61,18 @@ These catch the **known**. They do not catch the unknown — that still needs hu
 and, before any real launch, an independent penetration test. See `GO-LIVE.md` for what is
 and is not yet done.
 
+### Accepted findings
+
+The dependency-audit gate (`scripts/audit-prod.mjs`) carries one written exception:
+
+- **`next` and `postcss`** (high/critical advisories). The web app is a **static export**
+  (`next build` with `output: 'export'`): no Next.js server runs in production — no Image
+  Optimizer, Server Actions, middleware, rewrites, SSR/RSC server or WebSocket upgrades — so the
+  Next.js server-side advisories are not reachable in this deployment, and `postcss` is a
+  build-time CSS tool pulled in only by Next. The only published fix is a major upgrade to
+  `next@16`, which is deferred. This is revisited whenever Next.js is upgraded. A high or critical
+  advisory in **any other** shipped dependency still fails the build.
+
 ## Scope
 
 This policy covers the code in this repository. It is a tested codebase, not a launched
