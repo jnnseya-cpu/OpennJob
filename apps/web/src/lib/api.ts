@@ -35,12 +35,19 @@ export interface Session {
 let basePromise: Promise<string> | undefined;
 
 /**
- * The access token is sent to this address, so it must be one we trust: https, or http only for
- * localhost. A poisoned /opennjob-config.json cannot redirect tokens to an http:// attacker origin
- * — an unusable value falls back to the safe default. (The extension popup enforces the same rule.)
+ * The access token is sent to this address, so it must be one we trust. Three forms are allowed:
+ *  - a same-origin relative path such as "/api" (the usual, and safest, deployment: it resolves
+ *    against the page's own origin, so the token never leaves it);
+ *  - an absolute https:// address;
+ *  - an absolute http:// address only for localhost (local development).
+ * A protocol-relative "//host" value is rejected: it points at another origin. A poisoned
+ * /opennjob-config.json therefore cannot redirect tokens to an http:// or cross-origin attacker;
+ * an unusable value falls back to the safe default. (The extension popup enforces the same rule.)
  */
 export function safeApiBase(candidate: string): string | undefined {
   const base = candidate.trim().replace(/\/+$/, '');
+  // A same-origin relative path: must start with a single "/", never "//" (protocol-relative).
+  if (/^\/(?!\/)/.test(base)) return base;
   try {
     const u = new URL(base);
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
