@@ -33,6 +33,7 @@ const ROUTES = [
   'GET /health/version',
   'GET /interview/questions',
   'GET /jobs/matches',
+  'GET /jobs/:jobId/match',
   'GET /jobs/search-plan',
   'GET /notifications',
   'GET /notifications/catalogue',
@@ -231,6 +232,20 @@ for (const backend of BACKENDS) {
       expect(nurse(forA)?.eligible).toBe(true);
       expect(nurse(forB)?.eligible).toBe(false);
       expect(nurse(forB)?.score).not.toBe(nurse(forA)?.score);
+      const evidence = JSON.stringify(forB);
+      for (const secret of A_SECRETS) expect(evidence, secret).not.toContain(secret);
+    });
+
+    it("GET /jobs/:jobId/match: scored against the caller's own CV, and returned even once applied to", async () => {
+      await b.get('/jobs/sample:staff-nurse-medical/match').expect(404); // no profile yet
+      await b.put('/profile').send(B_PROFILE).expect(200);
+      // A keeps its beforeEach application for this job: unlike /jobs/matches, this route still returns it.
+      const forA = (await t.api.get('/jobs/sample:staff-nurse-medical/match').expect(200)).body as { job: { id: string }; score: number; eligible: boolean };
+      const forB = (await b.get('/jobs/sample:staff-nurse-medical/match').expect(200)).body as typeof forA;
+      expect(forA.job.id).toBe('sample:staff-nurse-medical');
+      expect(forA.eligible).toBe(true);
+      expect(forB.eligible).toBe(false);
+      expect(forB.score).not.toBe(forA.score);
       const evidence = JSON.stringify(forB);
       for (const secret of A_SECRETS) expect(evidence, secret).not.toContain(secret);
     });

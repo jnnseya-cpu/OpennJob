@@ -103,9 +103,14 @@ function Review() {
     let live = true;
     (async () => {
       try {
-        const [matches, apps] = await Promise.all([api<MatchView[]>('/jobs/matches?min=0'), api<Application[]>('/applications')]);
+        // The job's match is fetched by id, not from the matches list: an applied job (including a
+        // prepared draft) has left that list, but review still needs its requirements, ATS and country.
+        const [match, apps] = await Promise.all([
+          api<MatchView>(`/jobs/${encodeURIComponent(jobId)}/match`).catch(() => undefined),
+          api<Application[]>('/applications'),
+        ]);
         if (!live) return;
-        setMatch(matches.find((m) => m.job.id === jobId));
+        setMatch(match);
         showApp(apps.find((a) => a.jobId === jobId));
       } catch (err) {
         if (live) setError(errorText(err));

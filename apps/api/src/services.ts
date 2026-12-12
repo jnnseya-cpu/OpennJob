@@ -433,6 +433,21 @@ export class OpennJobService {
       );
   }
 
+  /**
+   * One job's match for this person, by job id. Unlike `matches`, this does not exclude jobs that
+   * already have an application: review (and the agent's prepared drafts) need the requirements,
+   * ATS readiness and country for a job after it has left the matches list. The score and eligibility
+   * are computed against this user's own CV and passport, so one account never sees another's.
+   */
+  async jobMatch(userId: string, jobId: string) {
+    const job = await this.deps.repository.getJob(jobId);
+    if (!job) throw new NotFoundException('Job not found');
+    const profile = await this.getProfile(userId);
+    const passport = await this.deps.repository.getPassport(userId);
+    const preferences = preferencesOf(profile);
+    return OpennJobService.matchView(job, matchJob(job, profile.cvText, passport, preferences), preferences.targetEmployers);
+  }
+
   // ----- employer postings (optional) -----------------------------------------------
 
   /**

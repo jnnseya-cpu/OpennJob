@@ -251,6 +251,13 @@ export class JobsController {
   matches(@CurrentUser() userId: string, @Query('min', new ZodPipe(minScoreSchema)) min: number, @Query(new ZodPipe(matchFilterSchema)) filters: MatchFilterInput) {
     return this.service.matches(userId, min, filters);
   }
+
+  /** One job's match for this person, by id — used by review, which needs a job that has left the
+   * matches list once it has an application (the score is computed against this user's own CV). */
+  @Get(':jobId/match')
+  jobMatch(@CurrentUser() userId: string, @Param('jobId') jobId: string) {
+    return this.service.jobMatch(userId, jobId);
+  }
 }
 
 @Controller('agent')

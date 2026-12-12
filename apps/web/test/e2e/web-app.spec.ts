@@ -144,7 +144,7 @@ test('profile: details, CV, preferences and the credential passport are saved th
   await page.getByRole('group', { name: 'Cities' }).getByRole('button', { name: 'Birmingham' }).click();
   await page.getByLabel('Another city').fill('Atlantis');
   await page.getByRole('button', { name: 'Add city' }).click();
-  await expect(page.getByText('Write the city with its country code')).toBeVisible();
+  await expect(page.getByText('Add the country after the city')).toBeVisible();
   // A company typed by hand, then a ready-made list added in one click (no duplicates).
   await page.getByLabel('Companies to search for').fill('National Grid\nExample Build (fictional)');
   await page.getByRole('button', { name: /Add: National Grid and contractors/ }).click();
@@ -257,11 +257,13 @@ test('agent run in auto mode prepares drafts only: nothing is approved or submit
   expect(prepared.map((a) => a.jobId)).toContain('sample:hca-elderly-care');
   expect(prepared.length).toBeGreaterThan(0);
   for (const a of prepared) expect(a).toMatchObject({ status: 'draft', mode: 'auto' });
-  await expect(page.getByTestId('application')).toHaveCount(apps.length);
+  // The drafts are auto mode with no automatic route (no recruiter e-mail, no enabled system), so the
+  // Tracker lists them under "To apply yourself" — prepared, not sent, waiting for the person.
+  await expect(page.getByTestId('no-route')).toContainText('Healthcare Assistant - Elderly Care');
   await expect(page.getByRole('link', { name: /Tracker/ }).locator('.count')).toHaveText(String(prepared.length));
 
   // An auto-mode application still waits for every declaration, and says so.
-  await page.getByTestId('application').filter({ hasText: 'Healthcare Assistant - Elderly Care' }).getByRole('link', { name: 'Review and approve' }).click();
+  await page.getByTestId('no-route-item').filter({ hasText: 'Healthcare Assistant - Elderly Care' }).getByRole('link', { name: 'Documents' }).click();
   const checklist = page.getByTestId('auto-checklist');
   await expect(checklist).toContainText('A form with any of them waits for you.');
   await expect(checklist).toContainText('Automatic applications are off.');
@@ -294,9 +296,10 @@ test('apply to a job you found: the pasted link is prepared in auto mode with a 
 });
 
 test('review: requirements with evidence, editable statement, every declaration confirmed by hand before approve', async () => {
-  // The draft the agent prepared in the previous test.
-  await page.getByRole('link', { name: 'Matches' }).click();
-  await page.getByTestId('match').filter({ hasText: 'Healthcare Assistant - Elderly Care' }).click();
+  // The draft the agent prepared in the previous test. It has an application now, so it has left the
+  // matches list (applied jobs are excluded); it is reached from the Tracker's "To apply yourself" group.
+  await page.getByRole('link', { name: /Tracker/ }).click();
+  await page.getByTestId('no-route-item').filter({ hasText: 'Healthcare Assistant - Elderly Care' }).getByRole('link', { name: 'Documents' }).click();
   await expect(page).toHaveURL(/\/review\/\?job=sample%3Ahca-elderly-care$/);
   await expect(page.getByText('“I hold the Care Certificate and an NVQ Level 2 in Health and Social Care.”')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Prepare application' })).toHaveCount(0);
@@ -401,7 +404,7 @@ test('review all mode also needs "I have checked every field"; a credential-depe
 });
 
 test('dashboard charts and notifications: inbox from real events, settings, e-mail preview, test send', async () => {
-  await page.getByRole('link', { name: 'Home' }).click();
+  await page.getByRole('link', { name: 'Home', exact: true }).click(); // the Sections tab, not the "OpennJob home" brand link
   await expect(page).toHaveURL(/\/dashboard\/$/);
   const apps = await call<{ status: string }[]>('GET', '/applications');
   await expect(page.getByTestId('stat-submitted').locator('strong')).toHaveText(String(apps.filter((a) => a.status === 'submitted').length));
