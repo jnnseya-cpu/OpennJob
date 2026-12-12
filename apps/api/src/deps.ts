@@ -275,6 +275,15 @@ export function smtpSettings(env: Env): SmtpSettings | undefined {
 export function startupProblems(env: Env): string[] {
   const problems: string[] = [];
   const production = isProduction(env);
+  // The production safety checks below (encryption key, signing secret, no dev mailbox, locked-down
+  // CORS) switch on NODE_ENV being exactly "production". A typo such as "prod" or "staging" would
+  // silently run with development defaults — unencrypted data included. Refuse to start on an
+  // unrecognised value so a misconfiguration fails loudly instead of fading the safety open.
+  // (Empty/unset stays development: the extension e2e harness and local runs rely on it.)
+  const nodeEnv = (env.NODE_ENV ?? '').trim().toLowerCase();
+  if (nodeEnv && !['production', 'development', 'test'].includes(nodeEnv)) {
+    problems.push(`NODE_ENV is set to "${(env.NODE_ENV ?? '').trim()}", which is not recognised. Set it to "production" for a live deployment or "development" otherwise; an unrecognised value would disable the production safety checks.`);
+  }
   const secret = (env.OPENNJOB_JWT_SECRET ?? '').trim();
   if (production && !secret) problems.push('OPENNJOB_JWT_SECRET is not set. It is required when NODE_ENV=production.');
   else if (secret && secret.length < MIN_JWT_SECRET_LENGTH) problems.push(`OPENNJOB_JWT_SECRET is too short: use at least ${MIN_JWT_SECRET_LENGTH} random characters.`);
@@ -338,9 +347,60 @@ export function buildSearchSources(env: Env, fetchFn: FetchLike): SearchSource[]
  */
 /** How long one call to a job source may take before it counts as not answering. */
 export const SOURCE_TIMEOUT_MS = 20_000;
+/** Largest response OpennJob reads from a job source. Adverts are text; a bigger body is hostile or broken. */
+export const MAX_SOURCE_RESPONSE_BYTES = 8 * 1024 * 1024;
 
-/** fetch with a time limit: a source that never answers cannot hold up a search. */
-export const timedFetch: FetchLike = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) }) as unknown as ReturnType<FetchLike>;
+/**
+ * Reads a fetch Response body into memory, aborting past `max` bytes. A missing or lying
+ * Content-Length cannot get past this: the actual bytes are counted as they arrive, so a huge
+ * or endless response cannot exhaust the server's memory.
+ */
+export async function readCapped(res: Response, max: number): Promise<Uint8Array> {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) throw new Error(`response larger than ${max} bytes`);
+  const reader = res.body?.getReader();
+  if (!reader) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.byteLength > max) throw new Error(`response larger than ${max} bytes`);
+    return buf;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new Error(`response larger than ${max} bytes`);
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/**
+ * fetch with a time limit and two safety limits for the job sources it talks to:
+ *  - redirects are NOT followed (redirect: 'error'), so a compromised or man-in-the-middled
+ *    source cannot 302 the server onto an internal address (cloud metadata, localhost, a private
+ *    range). This is a server-side-request-forgery (SSRF) guard: the host stays the one asked for.
+ *  - the body is capped (MAX_SOURCE_RESPONSE_BYTES) so a huge or endless response cannot exhaust memory.
+ * A source that never answers still cannot hold up a search (the timeout aborts it).
+ */
+export const timedFetch: FetchLike = async (url, init) => {
+  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) });
+  const body = await readCapped(res, MAX_SOURCE_RESPONSE_BYTES);
+  let decoded: string | undefined;
+  const asText = () => (decoded ??= new TextDecoder().decode(body));
+  return { ok: res.ok, status: res.status, json: async () => JSON.parse(asText()) as unknown, text: async () => asText() };
+};
 
 export function createDefaultDeps(env: Env = process.env, fetchFn: FetchLike = timedFetch, logger: Logger = consoleJsonLogger): OpennJobDeps {
   const config = loadConfig(env);

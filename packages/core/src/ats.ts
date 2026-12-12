@@ -44,7 +44,9 @@ const ESSENTIAL_WEIGHT = 2;
 const DESIRABLE_WEIGHT = 1;
 const MAX_MISSING = 8;
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+// Domain part is de-overlapped (no `.` inside the repeated class) so it cannot backtrack
+// quadratically on a long near-match: linear time even on the 50 KB CV-text cap.
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/;
 // A phone number: at least 9 digits, allowing spaces, +, (), -.
 const PHONE = /(?:\+?\d[\s().-]*){9,}/;
 const SECTION_PATTERNS: { label: string; re: RegExp }[] = [

@@ -109,6 +109,45 @@ async function pdfText(bytes: Buffer): Promise<{ text: string; pages: number }> 
   return { text: lines.join('\n'), pages: doc.numPages };
 }
 
+/** Most a real CV's .docx holds once unzipped. Above this it is a decompression bomb, not a CV. */
+export const DOCX_MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+
+/**
+ * A .docx is a ZIP, and mammoth/jszip inflate it fully into memory with no size guard, so a few
+ * crafted megabytes can expand to gigabytes (a "zip bomb") and exhaust the server. This reads the
+ * ZIP central directory — header integers only, never decompressing — and reports whether the
+ * declared uncompressed total is implausibly large. A truncated, malformed or ZIP64 directory
+ * (whose sizes it cannot read plainly) is treated as too big, i.e. refused: fail closed.
+ */
+export function docxUncompressedTooBig(bytes: Buffer, limit: number): boolean {
+  const EOCD_SIG = 0x0605_4b50;
+  const CEN_SIG = 0x0201_4b50;
+  const EOCD_MIN = 22;
+  if (bytes.length < EOCD_MIN) return false; // not a valid zip; mammoth will reject it as unreadable
+  let eocd = -1;
+  const scanFloor = Math.max(0, bytes.length - EOCD_MIN - 0xffff); // the trailing comment may be up to 64 KB
+  for (let i = bytes.length - EOCD_MIN; i >= scanFloor; i -= 1) {
+    if (bytes.readUInt32LE(i) === EOCD_SIG) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd === -1) return false;
+  const count = bytes.readUInt16LE(eocd + 10);
+  let offset = bytes.readUInt32LE(eocd + 16);
+  if (count === 0xffff || offset === 0xffff_ffff) return true; // ZIP64: cannot read sizes plainly -> refuse
+  let total = 0;
+  for (let n = 0; n < count; n += 1) {
+    if (offset + 46 > bytes.length || bytes.readUInt32LE(offset) !== CEN_SIG) return true; // malformed -> refuse
+    const uncompressed = bytes.readUInt32LE(offset + 24);
+    if (uncompressed === 0xffff_ffff) return true; // ZIP64 entry size -> refuse
+    total += uncompressed;
+    if (total > limit) return true;
+    offset += 46 + bytes.readUInt16LE(offset + 28) + bytes.readUInt16LE(offset + 30) + bytes.readUInt16LE(offset + 32);
+  }
+  return false;
+}
+
 async function docxText(bytes: Buffer): Promise<string> {
   const mammoth = (await import('mammoth')) as unknown as { extractRawText(o: { buffer: Buffer }): Promise<{ value: string }> };
   return (await mammoth.extractRawText({ buffer: bytes })).value;
@@ -155,6 +194,7 @@ export async function extractCv(bytes: Buffer, contentType: string): Promise<CvE
       text = r.text;
       pages = r.pages;
     } else {
+      if (docxUncompressedTooBig(bytes, DOCX_MAX_UNCOMPRESSED_BYTES)) throw new CvError('too large uncompressed');
       text = await docxText(bytes);
     }
   } catch {

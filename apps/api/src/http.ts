@@ -32,7 +32,13 @@ export async function createApp(deps: OpennJobDeps, options: { trustProxy?: stri
 
   // Behind a load balancer (Cloud Run) the client address is in X-Forwarded-For. Only
   // trust it when told to: otherwise anyone can forge an address and dodge the rate limit.
-  if (options.trustProxy) app.set('trust proxy', /^\d+$/.test(options.trustProxy) ? Number(options.trustProxy) : options.trustProxy);
+  // A hop count ("1") becomes a number and "true"/"false" become the boolean Express expects;
+  // anything else (a subnet or list) is passed through. Without this, "true" is read as a subnet
+  // name that never matches, so X-Forwarded-For is ignored and every client collapses to the proxy IP.
+  if (options.trustProxy) {
+    const tp = options.trustProxy.trim();
+    app.set('trust proxy', /^\d+$/.test(tp) ? Number(tp) : /^(true|false)$/i.test(tp) ? tp.toLowerCase() === 'true' : tp);
+  }
   app.disable('x-powered-by');
 
   app.use(requestLogger(deps.logger, randomUUID));

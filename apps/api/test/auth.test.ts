@@ -305,6 +305,20 @@ describe('configuration that guards start-up', () => {
     expect(startupProblems({ NODE_ENV: 'development' })).toEqual([]);
   });
 
+  it('an unrecognised NODE_ENV is refused, so a typo cannot silently disable the production checks', () => {
+    // "staging" and "prod" are not "production": without this guard they would run with the
+    // production safety checks (CORS, secret requirement) quietly switched off.
+    for (const bad of ['staging', 'prod', 'dev', 'local']) {
+      const problems = startupProblems({ NODE_ENV: bad, OPENNJOB_JWT_SECRET: secret, OPENNJOB_DATA_KEY: key });
+      expect(problems, bad).toHaveLength(1);
+      expect(problems[0], bad).toMatch(/NODE_ENV is set to .* not recognised/);
+    }
+    // The three recognised values (and empty) raise no NODE_ENV problem.
+    for (const ok of ['production', 'development', 'test', '']) {
+      expect(startupProblems({ NODE_ENV: ok, OPENNJOB_JWT_SECRET: secret, OPENNJOB_DATA_KEY: key }), ok).toEqual([]);
+    }
+  });
+
   it('a short secret or a malformed data key is refused everywhere, not only in production', () => {
     expect(startupProblems({ OPENNJOB_JWT_SECRET: 'too-short' })).toEqual(['OPENNJOB_JWT_SECRET is too short: use at least 32 random characters.']);
     expect(startupProblems({ OPENNJOB_DATA_KEY: Buffer.alloc(16).toString('base64') })).toEqual(['OPENNJOB_DATA_KEY must decode to exactly 32 bytes (got 16).']);
