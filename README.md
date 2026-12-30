@@ -36,8 +36,9 @@ privacy notice) and signs in. Everything below belongs to that account alone.
 
 1. The user stores a **CV** (plain text), their **preferences** (languages, countries,
    cities; all optional) and a **credential passport**: a map of credential id to value
-   (NMC PIN, professional membership, security clearance, CSCS, ...), DBS details, a
-   right-to-work confirmation, mandatory training with expiry dates, referees.
+   (NMC PIN, professional membership, security clearance, CSCS, ...), DBS details,
+   right-to-work records per country (OD-5), mandatory training with expiry dates,
+   referees, and the plain declarations they choose to pre-answer themselves (OD-6).
 2. The system **discovers jobs** from its job sources and normalises them into one shape,
    with an industry pack, country, city, region and application language on each.
 3. Each job is **scored** against the CV, with the CV sentence that evidences each match.
@@ -47,8 +48,12 @@ privacy notice) and signs in. Everything below belongs to that account alone.
 5. A **supporting statement** is drafted for the job's person specification, by an LLM
    when one is configured, otherwise by a plain no-AI drafter. For a French-language job
    it is drafted in formal French.
-6. A **Chrome extension** fills the application form inside the user's own browser.
-   Sensitive fields wait for the user. The user stays in control of submitting.
+6. The user **applies**. In the candidate **web app** (`apps/web`) they review each draft,
+   confirm the sensitive fields and submit. Where an advert names a recruiter's e-mail
+   address, auto mode can e-mail the tailored CV and statement there in the user's name —
+   but only to an address it can corroborate, never a scraped one (OD-7). A **Chrome
+   extension** can fill an employer's own form inside the user's own browser; sensitive
+   fields wait for the user, and the user stays in control of submitting.
 7. **Interview practice**: a question bank per industry pack and STAR-structure feedback,
    given in the language the candidate answered in.
 
@@ -159,7 +164,7 @@ What it does, screen by screen (layout and wording follow
 | Screen | API routes |
 | --- | --- |
 | Create an account (both consent boxes start unticked), sign in | `GET /auth/versions`, `POST /auth/register`, `POST /auth/login` |
-| Profile: details, CV text, languages / countries / cities, credential passport for the chosen pack, DBS, right to work (starts unticked), training with expiry status, referees | `GET/PUT /profile`, `GET/PUT /passport` |
+| Profile: details, CV text, languages / countries / cities, credential passport for the chosen pack, DBS, right-to-work records per country (OD-5), the declarations the person pre-answers (OD-6), training with expiry status, referees | `GET/PUT /profile`, `GET/PUT /passport`, `GET/PUT /screening` |
 | Matches: pack and region filters, score, evidence, gaps, missing credentials | `GET /jobs/matches`, `POST /jobs/refresh` (the "Look for jobs now" button on an empty catalogue) |
 | Run agent: drafts every eligible match at or above the threshold | `POST /agent/run` |
 | Review: requirements with CV evidence, editable statement, the pack's declarations to confirm one by one, approve, then "I have submitted it" | `POST /applications`, `PUT /applications/:id/statement`, `POST /applications/:id/confirm`, `POST /applications/:id/submitted` |
@@ -384,24 +389,34 @@ Rules that hold in every mode (each is covered by tests):
 
 - A sensitive field is never written until the user confirms that field. It is outlined
   on the page so the user can see it is being held.
-- **OpennJob never answers** convictions, security clearance / vetting, visa sponsorship
-  / work permit / work authorisation, conflict of interest, fitness to practise,
-  safeguarding, health or equality-monitoring questions, or "I declare" tick boxes. It
-  holds no fill value for them. (A security-clearance line in the passport is used for
-  eligibility only; it is never typed into a form.) The user answers those personally,
-  every time.
-- Right to work is only ever offered as "Yes", and only if the user stored that
-  confirmation. A stored "no" never ticks or selects anything. The stored confirmation
-  is about the UK: it is not offered when the question names another country ("right to
-  work in Ireland") or is asked in French.
+- **OpennJob never answers** security clearance / vetting, fitness to practise,
+  safeguarding or health questions. It holds no fill value for them. (A security-clearance
+  line in the passport is used for eligibility only; it is never typed into a form.) The
+  user answers those personally, every time.
+- **Right to work and sponsorship — owner decision OD-5.** The two plain questions "Do you
+  have the right to work in &lt;country&gt;?" and "Will you need visa sponsorship?" may be
+  answered from the person's own right-to-work record for the job's country
+  (`packages/core/src/work-rights.ts`): a record they confirmed, answered yes or no, naming
+  the document they hold, and not expired. Nothing else about immigration — nationality,
+  passport, share code, NI number, visa type or expiry, evidence — falls under it, and no
+  question worded the other way round. A job whose country has no confirmed record falls
+  back to the person answering it.
+- **Declarations the person pre-answers — owner decision OD-6.** On their Profile the
+  person can answer, once, a short set of plain declarations that OpennJob then fills on
+  every form from those saved answers (`packages/core/src/own-answers.ts`): convictions or
+  cautions and conflict of interest (their own yes or no, plain wordings only), the "I
+  certify the information is true" box and the privacy / terms consent boxes (only when they
+  allowed it; a box claiming a fact is never ticked), and equality monitoring "Prefer not to
+  say". Everything else — health, safeguarding, fitness to practise, vetting, security
+  clearance — stays the person's, every time.
 - A professional membership number and a CSCS card number are filled from the passport,
   each only after the user confirms that field. A "languages spoken" field is ordinary
   and is filled from the passport's languages line, or else the selected languages.
 - A form with any sensitive field is **never submitted by the agent**, in any mode, even
-  after the user has confirmed those fields. This is the stricter of two possible
-  readings of the brief ("auto ... otherwise it holds for the user"); it is a one-line
-  change in `packages/core/src/policy.ts` if you decide otherwise, and the tests will
-  tell you what else that affects.
+  after the user has confirmed those fields. The one exception is a field answered from the
+  person's own stored record — right to work or sponsorship under OD-5, or a pre-answered
+  declaration under OD-6: that does not, by itself, stop auto mode. Any other sensitive
+  field still does, and `review` and `hybrid` never submit.
 - Password fields are never read or written. Hidden fields are never written.
 - What the user has already typed or chosen is never overwritten.
 - If the page has a CAPTCHA or is a sign-in page, the agent does nothing and says so.
@@ -410,7 +425,8 @@ Rules that hold in every mode (each is covered by tests):
 
 The decision logic is one pure function, `decide()` in `packages/core/src/policy.ts`.
 The extension bundles that same file, so the code that runs in the browser is the code
-the unit tests sweep (about 68,000 combinations of mode, fields and confirmations).
+the unit tests sweep (about 68,000 combinations of mode, fields and confirmations, plus a
+second sweep of about 25,000 that includes fields answered from the right-to-work record).
 
 ## Architecture map
 
@@ -479,13 +495,16 @@ instead. The user a request acts for is taken from the token and from nowhere el
 | `GET /auth/versions` | The terms and privacy-notice versions registration must accept |
 | `POST /auth/register` | `{ email, password, acceptedTermsVersion, acceptedPrivacyVersion }`; creates the account, records consent, returns an access token |
 | `POST /auth/login` | `{ email, password }`; returns `{ accessToken, tokenType, expiresIn, expiresAt, user }` |
+| `POST /auth/refresh` | Exchanges the "Keep me signed in" refresh token for a fresh access token |
+| `POST /auth/logout` | Revokes the refresh token, ending "Keep me signed in" on every device |
 | `GET /account` | The signed-in account: id, email, when created, consent record |
 | `GET /account/export` | Everything held about the account, as JSON: account, profile, passport, applications, events, usage |
 | `DELETE /account` | `{ password }`; deletes the account and all of its data |
 | `PUT /profile`, `GET /profile` | Contact details, CV text and `preferences: { languages, countries, cities }` |
 | `PUT /passport`, `GET /passport` | Credential passport (`credentials: { id: value }`, v1 `nmcPin` still accepted); the reply includes training-expiry status |
 | `POST /jobs/refresh` | Runs the configured job sources, de-duplicates, stores |
-| `GET /jobs/matches?min=&pack=&region=&country=` | In-scope jobs scored against the CV, with evidence; `min` is 0 to 100; `pack` is `con`, `dc`, `en`, `rail`, `fr` or `hc`; `region` is `uk`, `eu`, `africa`, `mena`, `am`, `apac` or `other`; `country` is an ISO code |
+| `GET /jobs/matches?min=&pack=&region=&country=` | In-scope jobs scored against the CV, with evidence; `min` is 0 to 100; `pack` is `con`, `dc`, `en`, `rail`, `fr` or `hc`; `region` is `uk`, `eu`, `africa`, `mena`, `am`, `apac` or `other`; `country` is an ISO code. A job already applied to leaves this list |
+| `GET /jobs/:jobId/match` | One job's match by id, scored against the caller's own CV — returned even once applied to, so the review screen keeps its requirements, ATS readiness and right-to-work for a prepared draft |
 | `POST /agent/run` | The 80% rule: prepares a draft for every in-scope, eligible job at or above the threshold (`{ mode }`, default `hybrid`) |
 | `POST /employer/jobs` | Optional. Stores an employer's job with `origin: 'employer'`. Separate key. |
 | `POST /applications` | Creates a draft with a supporting statement (`{ jobId, mode }`) |
@@ -511,8 +530,10 @@ added beyond the v1 brief because the extension and a developer need them.
 - **Access tokens.** JWT, HS256, signed with `OPENNJOB_JWT_SECRET`, valid for
   `OPENNJOB_JWT_TTL_SECONDS` (default one hour). The guard checks signature, algorithm,
   issuer, audience and expiry, and that the account still exists, on every request.
-  There are no refresh tokens and no server-side sign-out: a token works until it
-  expires or its account is deleted.
+  When the person ticks "Keep me signed in" they are given a revocable refresh token
+  (`POST /auth/refresh`; it holds no personal data). `POST /auth/logout` revokes it,
+  which ends "Keep me signed in" on every device. An access token itself cannot be
+  revoked server-side: it works until it expires or its account is deleted.
 - **Start-up.** With `NODE_ENV=production` the API refuses to start without
   `OPENNJOB_JWT_SECRET` (at least 32 characters) and without `OPENNJOB_DATA_KEY`.
   Outside production a missing secret is replaced by a random one for that run.
@@ -796,7 +817,9 @@ employer accounts, and nothing checks who the employer is or moderates what is p
   an applicant, and data-protection law all differ by country (for example GDPR in the
   EU, and national laws in the DRC, Senegal, Côte d'Ivoire, the Gulf states, the US and
   Canada). Each country needs a legal check by a qualified adviser before real users
-  apply to jobs there. The stored right-to-work confirmation means the UK only.
+  apply to jobs there. Right-to-work records are now held per country (OD-5), but only the
+  UK wording and rules have been thought through; a record for another country rests on the
+  person's own answer and has had no legal check.
 - **The ISO country list.** The 249 codes in `packages/core/src/geo.ts` were typed from
   memory and checked only against the region data that ships with Node (every code is a
   region Node knows). They were not compared with the ISO register. The grouping into

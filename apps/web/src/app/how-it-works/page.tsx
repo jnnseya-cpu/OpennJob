@@ -31,7 +31,7 @@ export default function HowItWorksPage() {
 
       <h3>4. You apply — automatically where it can, with your pack everywhere else</h3>
       <ul>
-        <li><b>By e-mail (automatic):</b> when an advert names a recruiter’s e-mail address, and you have switched on automatic sending, OpennJob e-mails your CV and statement there in your name, within your daily limit.</li>
+        <li><b>By e-mail (automatic):</b> when an advert names a recruiter’s e-mail address it can corroborate, and you have switched on automatic sending, OpennJob e-mails your CV and statement there in your name, within your daily limit. An address it cannot vouch for is held for you to send by hand.</li>
         <li><b>On an employer’s form (you submit):</b> OpennJob gives you a ready-to-submit pack — your details and statement with one-tap copy, your CV and cover letter as PDFs, and the declarations flagged as yours to answer. You press submit.</li>
       </ul>
       <p className="small muted">

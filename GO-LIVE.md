@@ -137,9 +137,26 @@ mapped to its tests, or marked not done with the reason, in `docs/traceability.m
 - [x] Application systems are off until the operator records a terms check and one
       supervised real submission. None is on. `spec-queue.test.ts`
 - [x] Ordinary screening answers stored once and reused; an unknown question holds the
-      application and the person's answer is saved; declarations are refused on save and
-      never filled from storage. `screening.test.ts`, `spec-queue.test.ts`,
-      `account-flows.spec.ts`
+      application and the person's answer is saved. A declaration is still refused as a
+      general screening answer; the only declarations ever filled from storage are the
+      defined OD-6 set the person pre-answers on their Profile. `screening.test.ts`,
+      `own-answers.test.ts`, `spec-queue.test.ts`, `account-flows.spec.ts`
+- [x] Right to work and sponsorship answered from the person's own per-country record
+      (OD-5): confirmed, yes or no, the document named, not expired; nothing else about
+      immigration, and a country with no record falls back to the person. An extra sweep of
+      about 25,000 combinations covers these fields. `work-rights.test.ts`, `policy.test.ts`
+- [x] The OD-6 declarations the person pre-answers on their Profile (convictions or cautions,
+      conflict of interest, "I certify ... is true", privacy / terms consent when they allow
+      it, equality monitoring "Prefer not to say") filled from those saved answers; health,
+      safeguarding, fitness to practise, vetting and security clearance stay the person's.
+      `own-answers.test.ts`, `policy.test.ts`
+- [x] Application by e-mail (auto mode only, under standing authorisation whose wording names
+      the route, a verified address, within the daily limit, claimed once, a refused message
+      held and not retried); OD-7 corroboration holds an uncorroborated recruiter address for
+      the person rather than auto-sending to it. `email-apply.test.ts`
+- [x] A job keeps its requirements, ATS readiness and right-to-work on the review screen even
+      once applied to (`GET /jobs/:jobId/match`), scored against the caller's own CV.
+      `isolation.test.ts`, `web-app.spec.ts`
 - [x] E-mail verification and password reset by one-time links (only their SHA-256 is
       stored; one use; 24 hours and 1 hour). Nothing is queued for an unverified address.
       A reset ends every earlier session. The reset request answers the same for unknown
