@@ -30,3 +30,18 @@ export { formatMinor, balanceOf } from './billing';
 export type { CreditEntry, CreditEntryKind, RateCard } from './billing';
 // OpennJob campaign (JH-16): client-side CSV snapshot with spreadsheet formula-injection escaping.
 export { escapeCsvCell, rowsToCsv } from './career-export';
+// Employer job-posting packages: the web app shows prices and the employer's post-credit balance.
+export {
+  EMPLOYER_PACKAGES,
+  PAID_EMPLOYER_PACKAGES,
+  EMPLOYER_LISTING_DAYS,
+  FREE_POST_REFERENCE,
+  employerPackage,
+  paidEmployerPackage,
+  vatMinor,
+  grossMinor,
+  postBalanceOf,
+  hasClaimedFreePost,
+} from './employer-billing';
+export type { EmployerPackage } from './employer-billing';
+export type { EmployerPostEntry, EmployerPostEntryKind } from './types';

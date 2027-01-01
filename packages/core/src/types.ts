@@ -367,6 +367,57 @@ export interface Admin {
   mfaEnabled: boolean;
 }
 
+/**
+ * An employer account. A SEPARATE identity realm from {@link User} and {@link Admin}: an employer is
+ * never a candidate and never an admin, and carries its own access-token audience. Employers register
+ * publicly, verify their e-mail, buy job-posting packages and post jobs to the OpennJob board within
+ * the post credits they hold. An employer account holds no candidate personal data and no candidate's
+ * token opens an employer route. This realm is gated by OPENNJOB_EMPLOYER_ACCOUNTS_ENABLED.
+ */
+export interface Employer {
+  id: string;
+  /** Lower case, unique among employers. Independent of the users and admins tables. */
+  email: string;
+  passwordHash: string;
+  /** Company or organisation name, shown on the employer's job posts. */
+  companyName: string;
+  createdAt: string;
+  /** True once the employer confirmed their e-mail. No job may be posted until then. */
+  emailVerified: boolean;
+}
+
+/**
+ * One line of an employer's job-posting credit ledger. The balance is the sum of `posts`. A credit is
+ * one job post (a 30-day listing), not money. `reference` is a short code only — a package id, the
+ * free-post grant reason, a gateway event id, or the id of the job a post was spent on — never
+ * personal data.
+ */
+export type EmployerPostEntryKind = 'purchase' | 'grant' | 'post' | 'refund' | 'adjustment';
+
+export interface EmployerPostEntry {
+  id: string;
+  employerId: string;
+  kind: EmployerPostEntryKind;
+  /** Signed count of post credits. Positive adds (`purchase`, `grant`, `refund`); negative spends (`post`). */
+  posts: number;
+  reference: string;
+  at: string;
+}
+
+/**
+ * Links a posted job to the employer account that posted it, with the 30-day listing window. Kept
+ * apart from {@link Job} so discovery and the existing shared-key posting route are untouched.
+ */
+export interface EmployerJobPost {
+  id: string;
+  employerId: string;
+  /** The id of the `source: 'employer'` job this post created. */
+  jobId: string;
+  postedAt: string;
+  /** When the 30-day listing lapses (ISO). */
+  expiresAt: string;
+}
+
 /** Events that belong to no account (an employer's posting, an account deletion) carry this user id. */
 export const SYSTEM_USER_ID = 'system';
 

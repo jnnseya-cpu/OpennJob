@@ -1,7 +1,8 @@
-import type { Admin, Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, ScreeningAnswers, StandingAuthorisation, User } from './types';
+import type { Admin, Application, DomainEvent, Employer, EmployerJobPost, EmployerPostEntry, Job, Notification, NotificationDelivery, Passport, Profile, ScreeningAnswers, StandingAuthorisation, User } from './types';
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
+import { postBalanceOf } from './employer-billing';
 import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OutcomeFeedbackRecord } from './career-types';
 
 /** Thrown by createUser when the email address already has an account. */
@@ -180,6 +181,33 @@ export interface Repository {
   /** How many admins exist. Used at start-up to decide whether to seed the first admin. */
   countAdmins(): Promise<number>;
 
+  // ----- employer accounts (a separate identity realm; not users, not personal data) -----
+  /** Rejects with EmailTakenError when another employer already holds the email. */
+  createEmployer(employer: Employer): Promise<void>;
+  getEmployerById(id: string): Promise<Employer | undefined>;
+  /** `email` is matched exactly; callers lower-case it first. */
+  getEmployerByEmail(email: string): Promise<Employer | undefined>;
+  /** Marks the employer's e-mail confirmed. */
+  setEmployerEmailVerified(employerId: string, verified: boolean): Promise<void>;
+
+  // ----- employer job-posting credits (one credit = one 30-day job post) -----
+  /** Appends one post-credit ledger line (integer `posts`, signed). */
+  appendEmployerPostEntry(entry: EmployerPostEntry): Promise<void>;
+  /** An employer's ledger, newest first; `limit` caps the rows. */
+  listEmployerPostEntries(employerId: string, limit?: number): Promise<EmployerPostEntry[]>;
+  /** An employer's post-credit balance (the sum of their ledger). */
+  employerPostBalance(employerId: string): Promise<number>;
+  /**
+   * The employer's ledger line with this `reference`, if any. Makes a purchase settlement and the
+   * one-time free-post grant idempotent: a replayed webhook or second claim finds the line and skips.
+   */
+  findEmployerPostEntryByReference(employerId: string, reference: string): Promise<EmployerPostEntry | null>;
+
+  // ----- employer job posts (links a posted job to the employer account) -----
+  saveEmployerJobPost(post: EmployerJobPost): Promise<void>;
+  /** An employer's posts, newest first. */
+  listEmployerJobPosts(employerId: string): Promise<EmployerJobPost[]>;
+
   // ----- platform (not personal) -----
   getPlatformSetting<T>(key: string): Promise<T | undefined>;
   setPlatformSetting(key: string, value: unknown): Promise<void>;
@@ -234,6 +262,9 @@ export class InMemoryRepository implements Repository {
   private readonly signals = new Map<string, EmployerSignal>();
   private readonly outcomeFeedback = new Map<string, OutcomeFeedbackRecord>();
   private readonly admins = new Map<string, Admin>();
+  private readonly employers = new Map<string, Employer>();
+  private readonly employerPostEntries: EmployerPostEntry[] = [];
+  private readonly employerJobPosts = new Map<string, EmployerJobPost>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
   private readonly rateWindows = new Map<string, number>();
@@ -623,6 +654,51 @@ export class InMemoryRepository implements Repository {
   }
   async countAdmins() {
     return this.admins.size;
+  }
+
+  async createEmployer(employer: Employer) {
+    if (this.employers.has(employer.id)) throw new Error(`Employer ${employer.id} already exists`);
+    for (const existing of this.employers.values()) if (existing.email === employer.email) throw new EmailTakenError();
+    this.employers.set(employer.id, clone(employer));
+  }
+  async getEmployerById(id: string) {
+    const e = this.employers.get(id);
+    return e ? clone(e) : undefined;
+  }
+  async getEmployerByEmail(email: string) {
+    for (const e of this.employers.values()) if (e.email === email) return clone(e);
+    return undefined;
+  }
+  async setEmployerEmailVerified(employerId: string, verified: boolean) {
+    const e = this.employers.get(employerId);
+    if (!e) throw new Error(`Employer ${employerId} not found`);
+    this.employers.set(employerId, { ...e, emailVerified: verified });
+  }
+  async appendEmployerPostEntry(entry: EmployerPostEntry) {
+    this.employerPostEntries.push(clone(entry));
+  }
+  async listEmployerPostEntries(employerId: string, limit?: number) {
+    const rows = this.employerPostEntries
+      .filter((e) => e.employerId === employerId)
+      .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+      .map(clone);
+    return typeof limit === 'number' ? rows.slice(0, limit) : rows;
+  }
+  async employerPostBalance(employerId: string) {
+    return postBalanceOf(this.employerPostEntries.filter((e) => e.employerId === employerId));
+  }
+  async findEmployerPostEntryByReference(employerId: string, reference: string) {
+    const found = this.employerPostEntries.find((e) => e.employerId === employerId && e.reference === reference);
+    return found ? clone(found) : null;
+  }
+  async saveEmployerJobPost(post: EmployerJobPost) {
+    this.employerJobPosts.set(post.id, clone(post));
+  }
+  async listEmployerJobPosts(employerId: string) {
+    return [...this.employerJobPosts.values()]
+      .filter((p) => p.employerId === employerId)
+      .sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0))
+      .map(clone);
   }
 
   async getPlatformSetting<T>(key: string) {

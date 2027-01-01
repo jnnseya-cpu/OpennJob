@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
-import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
+import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Employer, EmployerJobPost, EmployerPostEntry, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
 import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OpportunitySnapshot, OutcomeFeedbackRecord } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
@@ -998,6 +998,108 @@ export class PostgresRepository implements Repository {
   async countAdmins(): Promise<number> {
     const { rows } = await this.db.query('SELECT COUNT(*)::int AS n FROM admins');
     return Number(rows[0]?.n ?? 0);
+  }
+
+  // ----- employer accounts ----------------------------------------------------------
+
+  private employerOf(r: Record<string, unknown>): Employer {
+    return {
+      id: r.id as string,
+      email: r.email as string,
+      passwordHash: r.password_hash as string,
+      companyName: r.company_name as string,
+      createdAt: iso(r.created_at),
+      emailVerified: Boolean(r.email_verified),
+    };
+  }
+
+  async createEmployer(employer: Employer): Promise<void> {
+    try {
+      await this.db.query(
+        `INSERT INTO employers (id, email, password_hash, company_name, created_at, email_verified)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [employer.id, employer.email, employer.passwordHash, employer.companyName, employer.createdAt, employer.emailVerified],
+      );
+    } catch (err) {
+      const e = err as { code?: string; constraint?: string };
+      if (e.code === '23505' && e.constraint === 'employers_email_key') throw new EmailTakenError();
+      if (e.code === '23505') throw new Error(`Employer ${employer.id} already exists`);
+      throw err;
+    }
+  }
+
+  async getEmployerById(id: string): Promise<Employer | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM employers WHERE id = $1', [id]);
+    return rows[0] ? this.employerOf(rows[0]) : undefined;
+  }
+
+  async getEmployerByEmail(email: string): Promise<Employer | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM employers WHERE email = $1', [email]);
+    return rows[0] ? this.employerOf(rows[0]) : undefined;
+  }
+
+  async setEmployerEmailVerified(employerId: string, verified: boolean): Promise<void> {
+    await this.db.query('UPDATE employers SET email_verified = $2 WHERE id = $1', [employerId, verified]);
+  }
+
+  async appendEmployerPostEntry(entry: EmployerPostEntry): Promise<void> {
+    await this.db.query(
+      'INSERT INTO employer_post_entries (id, employer_id, kind, posts, reference, at) VALUES ($1, $2, $3, $4, $5, $6)',
+      [entry.id, entry.employerId, entry.kind, entry.posts, entry.reference, entry.at],
+    );
+  }
+
+  async listEmployerPostEntries(employerId: string, limit?: number): Promise<EmployerPostEntry[]> {
+    const { rows } = await this.db.query(
+      `SELECT id, employer_id, kind, posts, reference, at FROM employer_post_entries WHERE employer_id = $1 ORDER BY at DESC, id DESC${limit === undefined ? '' : ' LIMIT $2'}`,
+      limit === undefined ? [employerId] : [employerId, limit],
+    );
+    return rows.map((r) => ({
+      id: r.id as string,
+      employerId: r.employer_id as string,
+      kind: r.kind as EmployerPostEntry['kind'],
+      posts: Number(r.posts),
+      reference: r.reference as string,
+      at: iso(r.at),
+    }));
+  }
+
+  async employerPostBalance(employerId: string): Promise<number> {
+    const { rows } = await this.db.query('SELECT COALESCE(SUM(posts), 0)::bigint AS s FROM employer_post_entries WHERE employer_id = $1', [employerId]);
+    return Number(rows[0]?.s ?? 0);
+  }
+
+  async findEmployerPostEntryByReference(employerId: string, reference: string): Promise<EmployerPostEntry | null> {
+    const { rows } = await this.db.query(
+      'SELECT id, employer_id, kind, posts, reference, at FROM employer_post_entries WHERE employer_id = $1 AND reference = $2 ORDER BY at ASC, id ASC LIMIT 1',
+      [employerId, reference],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return { id: r.id as string, employerId: r.employer_id as string, kind: r.kind as EmployerPostEntry['kind'], posts: Number(r.posts), reference: r.reference as string, at: iso(r.at) };
+  }
+
+  async saveEmployerJobPost(post: EmployerJobPost): Promise<void> {
+    await this.db.query(
+      `INSERT INTO employer_job_posts (id, employer_id, job_id, posted_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET employer_id = EXCLUDED.employer_id, job_id = EXCLUDED.job_id, posted_at = EXCLUDED.posted_at, expires_at = EXCLUDED.expires_at`,
+      [post.id, post.employerId, post.jobId, post.postedAt, post.expiresAt],
+    );
+  }
+
+  async listEmployerJobPosts(employerId: string): Promise<EmployerJobPost[]> {
+    const { rows } = await this.db.query(
+      'SELECT id, employer_id, job_id, posted_at, expires_at FROM employer_job_posts WHERE employer_id = $1 ORDER BY posted_at DESC, id DESC',
+      [employerId],
+    );
+    return rows.map((r) => ({
+      id: r.id as string,
+      employerId: r.employer_id as string,
+      jobId: r.job_id as string,
+      postedAt: iso(r.posted_at),
+      expiresAt: iso(r.expires_at),
+    }));
   }
 
   // ----- platform -------------------------------------------------------------------

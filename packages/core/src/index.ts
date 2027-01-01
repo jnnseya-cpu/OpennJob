@@ -44,3 +44,4 @@ export * from './career-diagnostics';
 export * from './career-offers';
 export * from './career-export';
 export * from './career-pack';
+export * from './employer-billing';
