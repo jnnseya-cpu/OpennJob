@@ -27,6 +27,13 @@ decisions (a real domain, an identity provider, comms/AI providers, legal sign-o
   JNN-R. It is **off by default** (`BRIDGE_ENABLED = false`, `assertBridgeEnabled` gates any
   processing); its `data` schemas are closed, so no raw CV, passport, NI, bank, medical or tax
   detail can travel in an event.
+- **The requisition blueprint and the deterministic assessment pipeline** (`blueprint.ts`,
+  `pipeline.ts`) — a locked blueprint of the four evidence sections (CV, full application,
+  competency, behaviour) with weights summing to 100, and `buildAssessment`, which turns a mark per
+  criterion into a valid, self-checked assessment result. It is pure domain logic: no provider, no
+  model call, no storage. It decides nothing about a person — `review_required` is always true,
+  there is no admit/reject value anywhere, unknown evidence is never scored zero, and the
+  recommendation is only an advisory routing hint for a human reviewer.
 
 ## What this package is not
 
@@ -45,6 +52,8 @@ src/
   comms-command.ts   shared communications gateway command
   assessment.ts      assessment result contract + deterministic scoring
   bridge.ts          optional VERYX workforce bridge event envelope (off by default)
+  blueprint.ts       locked four-section requisition blueprint + validation
+  pipeline.ts        deterministic assessment builder + advisory recommendation
   index.ts           public surface
 test/
   fixtures/          the JNN developer pack's synthetic examples

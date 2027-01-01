@@ -25,3 +25,9 @@ export type { AssessmentResult, CriterionResult, ScoreSummary, SourceRef, Criter
 
 export { validateBridgeEvent, assertBridgeEnabled, BRIDGE_ENABLED, BRIDGE_PRODUCERS, BRIDGE_EVENT_TYPES } from './bridge';
 export type { BridgeEvent, BridgeProducer, BridgeEventType } from './bridge';
+
+export { validateBlueprint } from './blueprint';
+export type { AssessmentBlueprint, BlueprintSection, BlueprintCriterion } from './blueprint';
+
+export { buildAssessment, deriveRecommendation } from './pipeline';
+export type { CriterionMark, AssessmentInputs } from './pipeline';
