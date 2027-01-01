@@ -1,0 +1,336 @@
+[
+  {
+    "schema_version": 2,
+    "assessment_id": "five-1",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_1",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "criterion_results": [
+      {
+        "criterion_id": "crit-1",
+        "section": "CV",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-1",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-2",
+        "section": "APPLICATION",
+        "weight": 20,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "evidence-2",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-3",
+        "section": "COMPETENCY",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-3",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-4",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 2,
+        "source_refs": [
+          {
+            "revision_id": "evidence-4",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-5",
+        "section": "TECHNICAL",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "evidence-5",
+            "locator": "response:1"
+          }
+        ]
+      }
+    ],
+    "test_completion": "COMPLETE",
+    "score_summary": {
+      "earned_points": "82.50",
+      "assessed_weight": 100,
+      "coverage_pct": "100.00",
+      "normalised_score_pct": "82.50",
+      "possible_min": "82.50",
+      "possible_max": "82.50"
+    },
+    "review_required": true,
+    "recommendation": "REVIEW_FOR_INTERVIEW",
+    "role_responsibility_version": "job-duty-v2",
+    "local_clearance_status": "PENDING_REVIEW",
+    "integrity_status": "PROTOCOL_COMPLETE_REVIEWED"
+  },
+  {
+    "schema_version": 2,
+    "assessment_id": "five-2",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_1",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "criterion_results": [
+      {
+        "criterion_id": "crit-1",
+        "section": "CV",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-1",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-2",
+        "section": "APPLICATION",
+        "weight": 20,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "evidence-2",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-3",
+        "section": "COMPETENCY",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-3",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-4",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 2,
+        "source_refs": [
+          {
+            "revision_id": "evidence-4",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-5",
+        "section": "TECHNICAL",
+        "weight": 25,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      }
+    ],
+    "test_completion": "INCOMPLETE",
+    "score_summary": {
+      "earned_points": "57.50",
+      "assessed_weight": 75,
+      "coverage_pct": "75.00",
+      "normalised_score_pct": "76.67",
+      "possible_min": "57.50",
+      "possible_max": "82.50"
+    },
+    "review_required": true,
+    "recommendation": "CLARIFY_EVIDENCE",
+    "role_responsibility_version": "job-duty-v2",
+    "local_clearance_status": "PENDING_REVIEW",
+    "integrity_status": "CHECK_PENDING"
+  },
+  {
+    "schema_version": 2,
+    "assessment_id": "five-3",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_1",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "criterion_results": [
+      {
+        "criterion_id": "crit-1",
+        "section": "CV",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-1",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-2",
+        "section": "APPLICATION",
+        "weight": 20,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "evidence-2",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-3",
+        "section": "COMPETENCY",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "evidence-3",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-4",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 2,
+        "source_refs": [
+          {
+            "revision_id": "evidence-4",
+            "locator": "response:1"
+          }
+        ]
+      },
+      {
+        "criterion_id": "crit-5",
+        "section": "TECHNICAL",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 0,
+        "source_refs": [
+          {
+            "revision_id": "evidence-5",
+            "locator": "response:1"
+          }
+        ]
+      }
+    ],
+    "test_completion": "COMPLETE",
+    "score_summary": {
+      "earned_points": "57.50",
+      "assessed_weight": 100,
+      "coverage_pct": "100.00",
+      "normalised_score_pct": "57.50",
+      "possible_min": "57.50",
+      "possible_max": "57.50"
+    },
+    "review_required": true,
+    "recommendation": "REVIEW_CONCERNS",
+    "role_responsibility_version": "job-duty-v2",
+    "local_clearance_status": "PENDING_REVIEW",
+    "integrity_status": "PROTOCOL_COMPLETE_REVIEWED"
+  },
+  {
+    "schema_version": 2,
+    "assessment_id": "five-4",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_1",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "criterion_results": [
+      {
+        "criterion_id": "crit-1",
+        "section": "CV",
+        "weight": 15,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "crit-2",
+        "section": "APPLICATION",
+        "weight": 20,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "crit-3",
+        "section": "COMPETENCY",
+        "weight": 25,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "crit-4",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "crit-5",
+        "section": "TECHNICAL",
+        "weight": 25,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      }
+    ],
+    "test_completion": "INCOMPLETE",
+    "score_summary": {
+      "earned_points": "0.00",
+      "assessed_weight": 0,
+      "coverage_pct": "0.00",
+      "normalised_score_pct": null,
+      "possible_min": "0.00",
+      "possible_max": "100.00"
+    },
+    "review_required": true,
+    "recommendation": "CLARIFY_EVIDENCE",
+    "role_responsibility_version": "job-duty-v2",
+    "local_clearance_status": "PENDING_REVIEW",
+    "integrity_status": "CHECK_PENDING"
+  }
+]

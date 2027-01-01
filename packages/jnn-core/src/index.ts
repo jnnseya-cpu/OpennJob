@@ -37,3 +37,28 @@ export type { ApplicationStage, TransitionContext } from './lifecycle';
 
 export { flagProhibitedCriteria, hasProhibitedFlags } from './fairness';
 export type { ProhibitedCategory, ProhibitedFlag, CriterionText } from './fairness';
+
+// ---- v5 (§§16–18): five-domain assessment, permanent fees, local clearance, integrity, routes ----
+export { validateAssessmentResultV2, scoreAssessmentV2, CRITERION_SECTIONS_V2, INTEGRITY_STATUSES, ASSESSMENT_LOCAL_STATUSES } from './assessment-v2';
+export type { AssessmentResultV2, CriterionResultV2, CriterionSectionV2, IntegrityStatus, AssessmentLocalStatus } from './assessment-v2';
+
+export { computePlacementFee, computeRebate, assessTransferWindow } from './fees';
+export type { FeeInputs, FeeComputation, RebateComputation, TransferWindowInputs, TransferWindowResult } from './fees';
+
+export {
+  MAX_DISTANCE_METRES, DISTANCE_METHOD, classifyDistance, geodesicDistanceMetres,
+  LOCATION_CASE_STATES, CLEARANCE_STATUSES, REVIEWER_ISSUED_CLEARANCES, validateLocalClearanceStatus,
+} from './local';
+export type { ProvisionalDistanceState, LocationCaseState, ClearanceStatus, LocalProducer, LocalClearanceStatusRecord, GeoCoordinate } from './local';
+
+export {
+  INTEGRITY_EVENT_TYPES, INTEGRITY_CASE_STATES, HUMAN_ADJUDICATED_STATES,
+  validateIntegrityEvent, assertNoAutomaticAdverse, isHumanAdjudicated,
+} from './integrity';
+export type { IntegrityEvent, IntegrityEventType, IntegrityCaseState } from './integrity';
+
+export {
+  REQUISITION_ROUTES, TEMPORARY_SUPPLY_ROUTES, DIRECT_HIRE_ROUTES, PERMANENT_STAGES, PERMANENT_ADVERSE,
+  isTemporarySupplyRoute, chargesExternalFee, canPermanentTransition, assertPermanentTransition, isPermanentTerminal,
+} from './routes';
+export type { RequisitionRoute, PermanentStage, PermanentTransitionContext } from './routes';

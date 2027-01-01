@@ -1,0 +1,194 @@
+[
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-0",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "REVIEW_REQUIRED"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-1",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-2",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "PROVISIONAL_OUTSIDE_RADIUS"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-3",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "BOUNDARY_REVIEW"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-4",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "RELOCATION_PENDING"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-5",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "VERIFIED_IN_RADIUS",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-6",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "VERIFIED_OUTSIDE_RADIUS",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-7",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "LEGAL_ADJUSTMENT_APPROVED",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "JNN_R",
+    "case_ref": "case-JNN_R-8",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "SUPERSEDED"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-0",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "REVIEW_REQUIRED"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-1",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-2",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "PROVISIONAL_OUTSIDE_RADIUS"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-3",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "BOUNDARY_REVIEW"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-4",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "RELOCATION_PENDING"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-5",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "VERIFIED_IN_RADIUS",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-6",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "VERIFIED_OUTSIDE_RADIUS",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-7",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "LEGAL_ADJUSTMENT_APPROVED",
+    "reviewer_ref": "reviewer-human-ref",
+    "approved_evidence_ref": "approved-evidence"
+  },
+  {
+    "schema_version": 1,
+    "producer_product": "VERYX",
+    "case_ref": "case-VERYX-8",
+    "tenant_ref": "tenant-example",
+    "employer_ref": "employer-example",
+    "base_version_ref": "base-v1",
+    "policy_version_ref": "policy-v1",
+    "status": "SUPERSEDED"
+  }
+]

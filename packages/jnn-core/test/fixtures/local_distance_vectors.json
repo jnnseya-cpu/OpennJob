@@ -1,0 +1,52 @@
+[
+  {
+    "distance_metres": "0.000",
+    "uncertainty_metres": "0.000",
+    "expected": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "distance_metres": "48278.710656",
+    "uncertainty_metres": "0.000",
+    "expected": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "distance_metres": "48280.320",
+    "uncertainty_metres": "0.000",
+    "expected": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "distance_metres": "48281.929344",
+    "uncertainty_metres": "0.000",
+    "expected": "PROVISIONAL_OUTSIDE_RADIUS"
+  },
+  {
+    "distance_metres": "80467.200",
+    "uncertainty_metres": "0.000",
+    "expected": "PROVISIONAL_OUTSIDE_RADIUS"
+  },
+  {
+    "distance_metres": "48199.85280",
+    "uncertainty_metres": "160.93440",
+    "expected": "BOUNDARY_REVIEW"
+  },
+  {
+    "distance_metres": "49889.664",
+    "uncertainty_metres": "321.8688",
+    "expected": "PROVISIONAL_OUTSIDE_RADIUS"
+  },
+  {
+    "distance_metres": "46670.976",
+    "uncertainty_metres": "160.9344",
+    "expected": "PROVISIONAL_IN_RADIUS"
+  },
+  {
+    "distance_metres": null,
+    "uncertainty_metres": null,
+    "expected": "REVIEW_REQUIRED"
+  },
+  {
+    "distance_metres": "46670.976",
+    "uncertainty_metres": null,
+    "expected": "REVIEW_REQUIRED"
+  }
+]

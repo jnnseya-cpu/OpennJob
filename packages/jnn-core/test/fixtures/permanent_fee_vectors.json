@@ -1,0 +1,14 @@
+{
+  "salary_pence": 5000000,
+  "fee_bps": 1500,
+  "fee_ex_vat_pence": 750000,
+  "vat_bps": 2000,
+  "vat_pence": 150000,
+  "invoice_gross_pence": 900000,
+  "rebate_bps": 6000,
+  "credit_ex_vat_pence": 450000,
+  "credit_vat_pence": 90000,
+  "credit_gross_pence": 540000,
+  "net_fee_ex_vat_pence": 300000,
+  "description": "Synthetic assumptions, actual signed terms and finance approvals required; no universal fee or VAT treatment."
+}
