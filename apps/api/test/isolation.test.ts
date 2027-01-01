@@ -21,6 +21,10 @@ const ROUTES = [
   'DELETE /account',
   'GET /account',
   'GET /account/export',
+  'GET /admin/account',
+  'POST /admin/auth/login',
+  'POST /admin/auth/mfa',
+  'POST /admin/auth/enroll',
   'GET /agent/authorisation',
   'GET /agent/interview-rates',
   'GET /agent/queue/next',
@@ -89,7 +93,8 @@ const ROUTES = [
 ];
 /** Routes that carry no user data and take no user token. */
 const NOT_USER_SCOPED = ['GET /auth/versions', 'GET /health', 'GET /health/version', 'GET /interview/questions', 'POST /auth/login', 'POST /auth/refresh', 'POST /auth/logout', 'POST /auth/register', 'POST /employer/jobs',
-  'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id', 'POST /operator/credit'];
+  'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id', 'POST /operator/credit',
+  'POST /admin/auth/login', 'POST /admin/auth/mfa', 'POST /admin/auth/enroll'];
 
 const B_ID = 'user-b';
 /** Fictional. A site manager, so B's matches differ from A's (a nurse). */
@@ -392,6 +397,15 @@ for (const backend of BACKENDS) {
       // A grant to a user the operator names does not leak into another account.
       expect((await b.get('/billing').expect(200)).body.balanceMinor).toBe(0);
       await operator.post('/operator/credit').send({ userId: 'no-such-user', amountMinor: 1000 }).expect(404);
+    });
+
+    it('the admin realm is separate: a user token opens no admin route, and admin sign-in takes no user token', async () => {
+      // A user's access token has the wrong audience for the admin realm.
+      await t.api.get('/admin/account').expect(401);
+      await b.get('/admin/account').expect(401);
+      // The admin sign-in routes are public (they carry their own challenge tokens); a user token,
+      // if sent, is ignored, and with no admin seeded the credentials are simply wrong.
+      await t.api.post('/admin/auth/login').send({ email: 'someone@example.org', password: 'not a real admin password' }).expect(401);
     });
 
     it("after everything B can do on every route, A's data is exactly as it was", async () => {

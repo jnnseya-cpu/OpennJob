@@ -369,6 +369,24 @@ export const operatorCreditSchema = z
   .strict();
 export type OperatorCreditInput = z.infer<typeof operatorCreditSchema>;
 
+// ----- admin accounts (a separate realm; these carry no user data) -----
+/** Step 1 of admin sign-in: email + password. */
+export const adminLoginSchema = z.object({ email: accountEmail, password: z.string().min(1).max(1000) }).strict();
+export type AdminLoginInput = z.infer<typeof adminLoginSchema>;
+
+/** A 6-digit TOTP code (spaces are tolerated and stripped before checking). */
+const totpCode = z.string().trim().regex(/^\d[\d\s]{4,14}$/, 'enter the 6-digit code from your authenticator app');
+/** The intermediate sign-in tokens are HS256 JWTs: three dot-separated base64url segments. */
+const challengeToken = z.string().regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, 'not a valid sign-in token');
+
+/** Step 2a: exchange the MFA challenge for a full admin token. */
+export const adminMfaSchema = z.object({ challengeToken, code: totpCode }).strict();
+export type AdminMfaInput = z.infer<typeof adminMfaSchema>;
+
+/** Step 2b (first sign-in): confirm MFA enrolment with a code. */
+export const adminEnrollSchema = z.object({ enrollToken: challengeToken, code: totpCode }).strict();
+export type AdminEnrollInput = z.infer<typeof adminEnrollSchema>;
+
 /** What the extension reports after working on one queued application. */
 export const queueResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), receipt: receiptSchema }).strict(),

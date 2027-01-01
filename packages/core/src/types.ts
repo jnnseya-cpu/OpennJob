@@ -347,6 +347,26 @@ export interface User {
   emailVerifiedAt?: string;
 }
 
+/**
+ * A platform administrator. A SEPARATE identity realm from {@link User}: an admin is never a
+ * user and a user is never an admin, and the two carry different access-token audiences. Admins
+ * manage the whole platform (both OpennJob and, in future, JNN Workforce Solutions); an ordinary
+ * person's account — the owner's included — carries no admin power. Admins are created by
+ * invite/seed only, never by public registration, and MFA (TOTP) is required before a full admin
+ * token is issued.
+ */
+export interface Admin {
+  id: string;
+  /** Lower case, unique among admins. Independent of the users table: the same address may be both. */
+  email: string;
+  passwordHash: string;
+  createdAt: string;
+  /** TOTP shared secret (base32). Absent until the admin enrols MFA; stored encrypted at rest. */
+  mfaSecret?: string;
+  /** True once MFA enrolment was confirmed with a valid code. No full admin token is issued until then. */
+  mfaEnabled: boolean;
+}
+
 /** Events that belong to no account (an employer's posting, an account deletion) carry this user id. */
 export const SYSTEM_USER_ID = 'system';
 

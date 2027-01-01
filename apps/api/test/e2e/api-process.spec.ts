@@ -152,10 +152,10 @@ test('with a live PostgreSQL: the API will not start before `migrate`; after it,
 
     const first = await start(MIGRATE, env);
     expect(await first.exit).toBe(0);
-    expect(first.output()).toContain('migrations: 9 applied, 0 already in place.');
+    expect(first.output()).toContain('migrations: 10 applied, 0 already in place.');
     const second = await start(MIGRATE, env);
     expect(await second.exit).toBe(0);
-    expect(second.output()).toContain('migrations: 0 applied, 9 already in place.');
+    expect(second.output()).toContain('migrations: 0 applied, 10 already in place.');
 
     const one = await start(MAIN, env);
     await waitForHealth(one);

@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
-import type { Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
+import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -429,6 +429,53 @@ export class PostgresRepository implements Repository {
 
   async deleteCreditForUser(userId: string): Promise<void> {
     await this.db.query('DELETE FROM credit_entries WHERE user_id = $1', [userId]);
+  }
+
+  // ----- platform administrators (separate realm; the MFA secret is encrypted at rest) --
+
+  private adminOf(r: Row): Admin {
+    return {
+      id: r.id as string,
+      email: r.email as string,
+      passwordHash: r.password_hash as string,
+      createdAt: iso(r.created_at),
+      mfaEnabled: Boolean(r.mfa_enabled),
+      ...(r.mfa_secret ? { mfaSecret: this.cipher.decrypt(r.mfa_secret as string, `admin.mfa:${r.id as string}`) } : {}),
+    };
+  }
+
+  async createAdmin(admin: Admin): Promise<void> {
+    try {
+      await this.db.query(
+        `INSERT INTO admins (id, email, password_hash, created_at, mfa_secret, mfa_enabled)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [admin.id, admin.email, admin.passwordHash, admin.createdAt, admin.mfaSecret ? this.cipher.encrypt(admin.mfaSecret, `admin.mfa:${admin.id}`) : null, admin.mfaEnabled],
+      );
+    } catch (err) {
+      const e = err as { code?: string; constraint?: string };
+      if (e.code === '23505' && e.constraint === 'admins_email_key') throw new EmailTakenError();
+      if (e.code === '23505') throw new Error(`Admin ${admin.id} already exists`);
+      throw err;
+    }
+  }
+
+  async getAdminById(id: string): Promise<Admin | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM admins WHERE id = $1', [id]);
+    return rows[0] ? this.adminOf(rows[0]) : undefined;
+  }
+
+  async getAdminByEmail(email: string): Promise<Admin | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM admins WHERE email = $1', [email]);
+    return rows[0] ? this.adminOf(rows[0]) : undefined;
+  }
+
+  async setAdminMfa(adminId: string, mfaSecret: string, mfaEnabled: boolean): Promise<void> {
+    await this.db.query('UPDATE admins SET mfa_secret = $2, mfa_enabled = $3 WHERE id = $1', [adminId, mfaSecret ? this.cipher.encrypt(mfaSecret, `admin.mfa:${adminId}`) : null, mfaEnabled]);
+  }
+
+  async countAdmins(): Promise<number> {
+    const { rows } = await this.db.query('SELECT COUNT(*)::int AS n FROM admins');
+    return Number(rows[0]?.n ?? 0);
   }
 
   // ----- platform -------------------------------------------------------------------

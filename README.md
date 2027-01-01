@@ -460,9 +460,11 @@ opennjob/
     src/server.ts             start-up checks (secrets in production, migrations applied), wiring
     src/http.ts               helmet, CORS allow-list, body size limit, request log
     src/deps.ts               configuration from the environment; PostgreSQL or in-memory
-    src/auth.ts               password rules, bcrypt, JWT, rate limiter
-    src/auth.guard.ts         access-token guard, @CurrentUser, rate-limit guard
+    src/auth.ts               password rules, bcrypt, JWT (user + admin audiences), rate limiter
+    src/auth.guard.ts         access-token guard, @CurrentUser, @AdminRoute/@CurrentAdmin, rate-limit guard
+    src/totp.ts               time-based one-time passwords (RFC 6238) for admin MFA
     src/account.service.ts    register, login, e-mail verification, password reset, export, delete
+    src/admin.service.ts      admin sign-in (password + TOTP MFA), first-admin seed; a separate realm from users
     src/applying.service.ts   standing authorisation, pauses, the queue, receipts, screening answers
     src/scheduler.ts          06:00 discovery, 09:00 report, 03:00 retention (London), operator alerts
     src/cv.ts                 PDF and Word CV to text
@@ -495,6 +497,14 @@ Every route needs `Authorization: Bearer <access token>`, where the token comes 
 `/auth` routes need none, and `POST /employer/jobs` takes `OPENNJOB_EMPLOYER_KEY`
 instead. The user a request acts for is taken from the token and from nowhere else.
 
+Admins are a **separate identity realm**. Admin tokens carry their own audience, so a user
+token never opens an admin route and an admin token never opens a user route. An admin signs
+in with a password and a time-based one-time code (TOTP MFA), manages the whole platform, and
+may use the `/operator/*` controls through their own account (the shared `OPENNJOB_OPERATOR_KEY`
+still works for machine callers). The owner's own sign-in stays an ordinary user account with
+no admin power; administration is the separate admin account. The first admin is seeded from
+`OPENNJOB_ADMIN_EMAIL` / `OPENNJOB_ADMIN_PASSWORD` and must set up MFA at first sign-in.
+
 | Route | Purpose |
 | --- | --- |
 | `GET /auth/versions` | The terms and privacy-notice versions registration must accept |
@@ -523,7 +533,11 @@ instead. The user a request acts for is taken from the token and from nowhere el
 | `GET /usage` | ACU usage records and totals |
 | `GET /billing` | Credit balance, recent ledger and whether pay-as-you-go charging is on |
 | `POST /billing/topup` | Begin a top-up; reports "not available yet" until a payment gateway is connected |
-| `POST /operator/credit` | Operator only (`OPENNJOB_OPERATOR_KEY`): add credit to a named account |
+| `POST /operator/credit` | Operator only (`OPENNJOB_OPERATOR_KEY`, or a signed-in admin): add credit to a named account |
+| `POST /admin/auth/login` | Admin sign-in step 1: `{ email, password }`; returns an MFA challenge, or an enrolment challenge at first sign-in |
+| `POST /admin/auth/enroll` | First sign-in: `{ enrollToken, code }` confirms the authenticator app and returns a full admin token |
+| `POST /admin/auth/mfa` | `{ challengeToken, code }`; exchanges the step-up challenge for a full admin token |
+| `GET /admin/account` | The signed-in admin: id, email, whether MFA is set up, when created |
 | `GET /health` | `{ status, persistence, database }`; 503 when the database cannot be reached. No auth |
 
 `GET /applications/:id`, `GET /interview/questions`, `GET /usage` and `GET /health` were

@@ -223,7 +223,15 @@ Every item here is open. None has a workaround in the code.
 - [ ] No sign-out on the server, no refresh tokens, no way to revoke one token, no
       multi-factor authentication, no account lock-out beyond the rate limit. A stolen
       access token works until it expires (one hour by default).
-- [ ] No admin or support tooling: no way to look up, suspend or help a user.
+- [x] Admin accounts are a separate identity realm from users (their own token audience; a user
+      token never opens an admin route and vice versa). An admin signs in with a password and a
+      TOTP one-time code (MFA required), manages the whole platform, and can use the `/operator/*`
+      controls through their own account. The owner's own account stays an ordinary user. The
+      first admin is seeded from `OPENNJOB_ADMIN_EMAIL` / `OPENNJOB_ADMIN_PASSWORD`; built and
+      tested in memory and against PostgreSQL (the TOTP secret is encrypted at rest).
+- [ ] Admin tooling is still thin: sign-in and the operator controls only. No admin screen to
+      look up, suspend or help a user yet, no admin UI in the web app, and no way yet for an
+      admin to add or remove another admin (a second admin needs a one-off script or seed).
 - [ ] `POST /jobs/refresh` can be called by any signed-in user and refreshes the shared
       job catalogue for everyone. No role restricts it (the scheduler now refreshes daily).
 - [ ] Employer posting is still one shared key with no employer accounts and no

@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createDefaultDeps, flag, isProduction, startupProblems } from './deps';
 import type { OpennJobDeps } from './deps';
 import { createApp } from './http';
+import { AdminService } from './admin.service';
 import { consoleJsonLogger } from './logging';
 import { Scheduler } from './scheduler';
 import type { Logger } from './logging';
@@ -69,6 +70,8 @@ export async function startServer(env: Env = process.env, logger: Logger = conso
   if (isProduction(env) && flag(env.OPENNJOB_DEMO_JOBS)) logger.warn({ msg: 'OPENNJOB_DEMO_JOBS is on in production: fictional jobs are mixed into real matches. Set OPENNJOB_DEMO_JOBS=false.' });
   if (deps.persistence === 'memory') logger.warn({ msg: 'DATABASE_URL is not set: data is held in memory and is lost when this process stops.' });
   if (!(env.OPENNJOB_DATA_KEY ?? '').trim()) logger.warn({ msg: 'OPENNJOB_DATA_KEY is not set: CV text, passports and statements are stored unencrypted.' });
+  // Seed the first admin account (a separate realm from users) when configured and none exists.
+  await app.get(AdminService).seedFirstAdmin();
   logger.info({ msg: 'llm', configured: Boolean(deps.llm) });
   logger.info({ msg: 'job sources', count: deps.sources.length, labels: deps.sources.map((s) => s.label).join(', ') });
   if (deps.config.scheduler) {

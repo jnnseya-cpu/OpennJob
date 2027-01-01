@@ -77,6 +77,45 @@ export function verifyAccessToken(token: string, secret: string, now: Date): Tok
   }
 }
 
+// ----- admin tokens ------------------------------------------------------------------
+
+/**
+ * Admin tokens live in their own audience, separate from users: a user token never opens an
+ * admin route and an admin token never opens a user route, because verification checks the
+ * audience. Three kinds, each a different audience:
+ *  - 'access': the full admin token, issued only after MFA.
+ *  - '2fa':    a short-lived step-up token issued after the password, exchanged for 'access' with a code.
+ *  - 'enroll': a short-lived token issued at first sign-in (before MFA exists) that carries the
+ *              proposed TOTP secret (`sec`) so it is not persisted until the code confirms it.
+ */
+export type AdminTokenKind = 'access' | '2fa' | 'enroll';
+const ADMIN_AUDIENCE: Record<AdminTokenKind, string> = {
+  access: 'opennjob-admin',
+  '2fa': 'opennjob-admin-2fa',
+  enroll: 'opennjob-admin-enroll',
+};
+
+export function signAdminToken(kind: AdminTokenKind, adminId: string, secret: string, ttlSeconds: number, now: Date, pwv: string, extra: { sec?: string } = {}): AccessToken {
+  if (!secret) throw new Error('OPENNJOB_JWT_SECRET is not configured on the server');
+  const iat = Math.floor(now.getTime() / 1000);
+  const payload: Record<string, unknown> = { sub: adminId, iat, exp: iat + ttlSeconds, pwv };
+  if (kind === 'enroll' && extra.sec) payload.sec = extra.sec;
+  const accessToken = jwt.sign(payload, secret, { algorithm: 'HS256', issuer: ISSUER, audience: ADMIN_AUDIENCE[kind] });
+  return { accessToken, tokenType: 'Bearer', expiresIn: ttlSeconds, expiresAt: new Date((iat + ttlSeconds) * 1000).toISOString() };
+}
+
+export type AdminTokenCheck = { ok: true; adminId: string; pwv?: string; sec?: string } | { ok: false; reason: 'expired' | 'invalid' };
+
+export function verifyAdminToken(kind: AdminTokenKind, token: string, secret: string, now: Date): AdminTokenCheck {
+  try {
+    const payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: ISSUER, audience: ADMIN_AUDIENCE[kind], clockTimestamp: Math.floor(now.getTime() / 1000) });
+    if (typeof payload === 'string' || typeof payload.sub !== 'string' || !payload.sub) return { ok: false, reason: 'invalid' };
+    return { ok: true, adminId: payload.sub, ...(typeof payload.pwv === 'string' ? { pwv: payload.pwv } : {}), ...(typeof payload.sec === 'string' ? { sec: payload.sec } : {}) };
+  } catch (err) {
+    return { ok: false, reason: err instanceof jwt.TokenExpiredError ? 'expired' : 'invalid' };
+  }
+}
+
 // ----- rate limiting -----------------------------------------------------------------
 
 export interface Limiter {

@@ -1,8 +1,9 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Put, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { CV_TYPES, CvError } from './cv';
 import { AccountService } from './account.service';
+import { AdminService } from './admin.service';
 import { ApplyingService } from './applying.service';
-import { AuthRateLimitGuard, CurrentUser, EmployerRoute, OperatorRoute, Public } from './auth.guard';
+import { AdminRoute, AuthRateLimitGuard, CurrentAdmin, CurrentUser, EmployerRoute, OperatorRoute, Public } from './auth.guard';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
 import { OpennJobService } from './services';
@@ -41,8 +42,11 @@ import {
   refreshSchema,
   topUpSchema,
   operatorCreditSchema,
+  adminLoginSchema,
+  adminMfaSchema,
+  adminEnrollSchema,
 } from './schemas';
-import type { ApplyUrlInput, FromLinkInput, ApplicationSystemInput, AuthorisationInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput, SubmittedInput, OutcomeInput, TopUpInput, OperatorCreditInput } from './schemas';
+import type { ApplyUrlInput, FromLinkInput, ApplicationSystemInput, AuthorisationInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput, SubmittedInput, OutcomeInput, TopUpInput, OperatorCreditInput, AdminLoginInput, AdminMfaInput, AdminEnrollInput } from './schemas';
 import type { ChangeEmailInput, ChangePasswordInput, DeleteAccountInput, ForgotPasswordInput, LoginInput, RefreshInput, RegisterInput, ResetPasswordInput, VerifyEmailInput } from './schemas';
 import type { AgentRunInput, ConfirmApplicationInput, CreateApplicationInput, EmployerJobInput, InterviewFeedbackInput, MatchFilterInput, PassportInput, ProfileInput, StatementInput } from './schemas';
 
@@ -145,6 +149,46 @@ export class AuthController {
   @HttpCode(200)
   reset(@Body(new ZodPipe(resetPasswordSchema)) body: ResetPasswordInput) {
     return this.accounts.resetPassword(body);
+  }
+}
+
+/**
+ * The admin-account realm, separate from users: sign in with a password, then a TOTP code, to
+ * manage the whole platform. The three auth routes are public (they carry their own short-lived
+ * challenge tokens); GET /admin/account needs a full admin token.
+ */
+@Controller('admin')
+export class AdminController {
+  constructor(@Inject(AdminService) private readonly admins: AdminService) {}
+
+  @Public()
+  @UseGuards(AuthRateLimitGuard)
+  @Post('auth/login')
+  @HttpCode(200)
+  login(@Body(new ZodPipe(adminLoginSchema)) body: AdminLoginInput) {
+    return this.admins.login(body);
+  }
+
+  @Public()
+  @UseGuards(AuthRateLimitGuard)
+  @Post('auth/mfa')
+  @HttpCode(200)
+  mfa(@Body(new ZodPipe(adminMfaSchema)) body: AdminMfaInput) {
+    return this.admins.verifyMfa(body);
+  }
+
+  @Public()
+  @UseGuards(AuthRateLimitGuard)
+  @Post('auth/enroll')
+  @HttpCode(200)
+  enroll(@Body(new ZodPipe(adminEnrollSchema)) body: AdminEnrollInput) {
+    return this.admins.enroll(body);
+  }
+
+  @AdminRoute()
+  @Get('account')
+  me(@CurrentAdmin() adminId: string) {
+    return this.admins.me(adminId);
   }
 }
 

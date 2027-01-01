@@ -1,4 +1,4 @@
-import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, ScreeningAnswers, StandingAuthorisation, User } from './types';
+import type { Admin, Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, ScreeningAnswers, StandingAuthorisation, User } from './types';
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
@@ -94,6 +94,17 @@ export interface Repository {
   /** Removes a person's whole ledger (account deletion). */
   deleteCreditForUser(userId: string): Promise<void>;
 
+  // ----- platform administrators (a separate identity realm; not users, not personal data) -----
+  /** Rejects with EmailTakenError when another admin already holds the email. */
+  createAdmin(admin: Admin): Promise<void>;
+  getAdminById(id: string): Promise<Admin | undefined>;
+  /** `email` is matched exactly; callers lower-case it first. */
+  getAdminByEmail(email: string): Promise<Admin | undefined>;
+  /** Stores the (encrypted) TOTP secret and sets whether MFA is enabled for the admin. */
+  setAdminMfa(adminId: string, mfaSecret: string, mfaEnabled: boolean): Promise<void>;
+  /** How many admins exist. Used at start-up to decide whether to seed the first admin. */
+  countAdmins(): Promise<number>;
+
   // ----- platform (not personal) -----
   getPlatformSetting<T>(key: string): Promise<T | undefined>;
   setPlatformSetting(key: string, value: unknown): Promise<void>;
@@ -135,6 +146,7 @@ export class InMemoryRepository implements Repository {
   private readonly screening = new Map<string, ScreeningAnswers>();
   private readonly authorisations = new Map<string, StandingAuthorisation>();
   private readonly creditEntries: CreditEntry[] = [];
+  private readonly admins = new Map<string, Admin>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
   private readonly rateWindows = new Map<string, number>();
@@ -324,6 +336,29 @@ export class InMemoryRepository implements Repository {
   async deleteCreditForUser(userId: string) {
     for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
   }
+
+  async createAdmin(admin: Admin) {
+    if (this.admins.has(admin.id)) throw new Error(`Admin ${admin.id} already exists`);
+    for (const existing of this.admins.values()) if (existing.email === admin.email) throw new EmailTakenError();
+    this.admins.set(admin.id, clone(admin));
+  }
+  async getAdminById(id: string) {
+    const a = this.admins.get(id);
+    return a ? clone(a) : undefined;
+  }
+  async getAdminByEmail(email: string) {
+    for (const a of this.admins.values()) if (a.email === email) return clone(a);
+    return undefined;
+  }
+  async setAdminMfa(adminId: string, mfaSecret: string, mfaEnabled: boolean) {
+    const a = this.admins.get(adminId);
+    if (!a) throw new Error(`Admin ${adminId} not found`);
+    this.admins.set(adminId, { ...a, mfaSecret, mfaEnabled });
+  }
+  async countAdmins() {
+    return this.admins.size;
+  }
+
   async getPlatformSetting<T>(key: string) {
     return this.platform.has(key) ? clone(this.platform.get(key) as T) : undefined;
   }

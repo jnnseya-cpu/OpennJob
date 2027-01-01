@@ -499,6 +499,26 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.creditBalanceMinor(b)).toBe(0);
       });
 
+      it('keeps admins as a separate realm: create, find, enrol MFA, count, and reject a duplicate email', async () => {
+        const before = await repo.countAdmins();
+        const id = unique('admin');
+        const admin = { id, email: `${id}@example.org`, passwordHash: '$2b$04$fictionaladminhashfictionaladminhashfictionalha', createdAt: NOW, mfaEnabled: false };
+        await repo.createAdmin(admin);
+        expect(await repo.getAdminById(id)).toEqual(admin);
+        expect(await repo.getAdminByEmail(admin.email)).toEqual(admin);
+        expect(await repo.countAdmins()).toBe(before + 1);
+        // An admin is not a user: the same address is not found in the users table.
+        expect(await repo.getUserByEmail(admin.email)).toBeUndefined();
+        // Enrolling MFA stores the secret (encrypted at rest in PostgreSQL) and flips the flag.
+        await repo.setAdminMfa(id, 'JBSWY3DPEHPK3PXP', true);
+        expect(await repo.getAdminById(id)).toMatchObject({ mfaEnabled: true, mfaSecret: 'JBSWY3DPEHPK3PXP' });
+        // A second admin with the same email is refused.
+        await expect(repo.createAdmin({ ...admin, id: unique('admin2') })).rejects.toBeInstanceOf(EmailTakenError);
+        // Deleting a user never touches an admin.
+        await repo.deleteUser(a);
+        expect(await repo.getAdminById(id)).toBeDefined();
+      });
+
       it('verifies e-mail, changes the password hash, and consumes a token once, only before it expires', async () => {
         await repo.markEmailVerified(a, NOW);
         await repo.markEmailVerified(a, '2030-01-01T00:00:00.000Z'); // the first date stays

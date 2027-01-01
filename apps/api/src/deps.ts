@@ -114,6 +114,14 @@ export interface OpennJobConfig {
    * charges `markup` x the provider cost against a prepaid credit balance.
    */
   rateCard?: RateCard;
+  /**
+   * The first admin account is seeded from these at start-up, only when no admin exists yet
+   * (OPENNJOB_ADMIN_EMAIL + OPENNJOB_ADMIN_PASSWORD). Admins are a separate identity realm from
+   * users; the owner's own account stays an ordinary user. The seeded admin must enrol MFA at
+   * first sign-in. Absent: no admin is seeded (create one another way, e.g. a one-off script).
+   */
+  adminEmail?: string;
+  adminPassword?: string;
 }
 
 export const DEFAULT_TERMS_VERSION = 'draft-1';
@@ -274,6 +282,10 @@ export function loadConfig(env: Env): OpennJobConfig {
   if (isProduction(env)) config.production = true;
   const employerKey = (env.OPENNJOB_EMPLOYER_KEY ?? '').trim();
   if (employerKey) config.employerKey = employerKey;
+  const adminEmail = (env.OPENNJOB_ADMIN_EMAIL ?? '').trim().toLowerCase();
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) config.adminEmail = adminEmail;
+  const adminPassword = env.OPENNJOB_ADMIN_PASSWORD ?? '';
+  if (adminPassword) config.adminPassword = adminPassword;
   return config;
 }
 

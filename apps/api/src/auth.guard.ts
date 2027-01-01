@@ -2,7 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { HttpException, Inject, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { passwordVersion, verifyAccessToken } from './auth';
+import { passwordVersion, verifyAccessToken, verifyAdminToken } from './auth';
+import type { Admin } from '@opennjob/core';
 import type { Limiter } from './auth';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
@@ -20,14 +21,26 @@ const IS_EMPLOYER = 'opennjob:employer';
 export const EmployerRoute = () => SetMetadata(IS_EMPLOYER, true);
 
 const IS_OPERATOR = 'opennjob:operator';
-/** Opened by OPENNJOB_OPERATOR_KEY only. No user token opens it, and the operator key opens no user route. */
+/**
+ * Opened by OPENNJOB_OPERATOR_KEY, or by a signed-in admin's token (a human admin manages the
+ * platform through their own account). No user token opens it, and the operator key opens no user route.
+ */
 export const OperatorRoute = () => SetMetadata(IS_OPERATOR, true);
+
+const IS_ADMIN = 'opennjob:admin';
+/**
+ * An admin-account route: opened only by a full admin access token (its own audience), issued
+ * after the admin signed in with password and MFA. A user token never opens it, and an admin
+ * token never opens a user route — the audiences differ.
+ */
+export const AdminRoute = () => SetMetadata(IS_ADMIN, true);
 
 interface AuthedRequest {
   headers: Record<string, string | string[] | undefined>;
   ip?: string;
   body?: unknown;
   opennjobUserId?: string;
+  opennjobAdminId?: string;
 }
 
 /**
@@ -37,6 +50,13 @@ interface AuthedRequest {
  */
 export const CurrentUser = createParamDecorator((_data: unknown, context: ExecutionContext): string => {
   const id = context.switchToHttp().getRequest<AuthedRequest>().opennjobUserId;
+  if (!id) throw new UnauthorizedException('Missing or invalid bearer token');
+  return id;
+});
+
+/** The authenticated admin's id, as put on the request by AccessTokenGuard for an @AdminRoute(). */
+export const CurrentAdmin = createParamDecorator((_data: unknown, context: ExecutionContext): string => {
+  const id = context.switchToHttp().getRequest<AuthedRequest>().opennjobAdminId;
   if (!id) throw new UnauthorizedException('Missing or invalid bearer token');
   return id;
 });
@@ -74,7 +94,21 @@ export class AccessTokenGuard implements CanActivate {
       return true;
     }
 
+    if (this.reflector.getAllAndOverride<boolean>(IS_ADMIN, targets) === true) {
+      const admin = await this.authedAdmin(token);
+      if (!admin) throw new UnauthorizedException('Missing or invalid bearer token');
+      request.opennjobAdminId = admin.id;
+      return true;
+    }
+
     if (this.reflector.getAllAndOverride<boolean>(IS_OPERATOR, targets) === true) {
+      // A signed-in admin manages the platform through their own account; the shared operator key
+      // still works for machine callers.
+      const admin = await this.authedAdmin(token);
+      if (admin) {
+        request.opennjobAdminId = admin.id;
+        return true;
+      }
       const expected = this.deps.config.operatorKey ?? '';
       if (!expected) throw new UnauthorizedException('OPENNJOB_OPERATOR_KEY is not configured on the server');
       if (!token || !timingSafeEqual(digest(token), digest(expected))) throw new UnauthorizedException('Missing or invalid bearer token');
@@ -99,6 +133,22 @@ export class AccessTokenGuard implements CanActivate {
     }
     request.opennjobUserId = user.id;
     return true;
+  }
+
+  /**
+   * Resolves a bearer token to a signed-in admin, or undefined. A full admin token only
+   * (its own audience), whose admin still exists, whose MFA is enabled, and whose password
+   * has not changed since the token was issued.
+   */
+  private async authedAdmin(token: string | undefined): Promise<Admin | undefined> {
+    const secret = this.deps.config.jwtSecret;
+    if (!token || !secret) return undefined;
+    const check = verifyAdminToken('access', token, secret, this.deps.clock());
+    if (!check.ok) return undefined;
+    const admin = await this.deps.repository.getAdminById(check.adminId);
+    if (!admin || !admin.mfaEnabled) return undefined;
+    if (check.pwv !== passwordVersion(admin.passwordHash)) return undefined;
+    return admin;
   }
 }
 

@@ -4,10 +4,12 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ApplyingService } from './applying.service';
 import { Scheduler } from './scheduler';
 import { AccountService } from './account.service';
+import { AdminService } from './admin.service';
 import { SharedRateLimiter } from './auth';
 import { AUTH_RATE_LIMITER, AccessTokenGuard, AuthRateLimitGuard } from './auth.guard';
 import {
   AccountController,
+  AdminController,
   AgentController,
   ApplicationsController,
   AuthController,
@@ -40,7 +42,7 @@ export class AppModule {
     deps.notifier.start();
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, BillingController, NotificationsController],
+      controllers: [HealthController, AuthController, AdminController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, BillingController, NotificationsController],
       providers: [
         { provide: DEPS, useValue: deps },
         { provide: AUTH_RATE_LIMITER, useValue: new SharedRateLimiter(deps.repository, deps.config.authRateLimitMax, deps.config.authRateLimitWindowMs, () => deps.clock().getTime()) },
@@ -48,6 +50,7 @@ export class AppModule {
         ApplyingService,
         Scheduler,
         AccountService,
+        AdminService,
         AuthRateLimitGuard,
         { provide: APP_GUARD, useClass: AccessTokenGuard },
         { provide: APP_FILTER, useValue: new SafeExceptionFilter(deps.logger) },
