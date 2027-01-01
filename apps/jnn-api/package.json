@@ -12,7 +12,7 @@
   "dependencies": {
     "@jnn/core": "0.0.0",
     "@nestjs/common": "^11.0.0",
-    "@nestjs/core": "^11.0.0",
+    "@nestjs/core": "^12.7.6",
     "@nestjs/platform-express": "^11.0.0",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
