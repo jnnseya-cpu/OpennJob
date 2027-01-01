@@ -3,7 +3,7 @@ import { createApp } from './http';
 import { createDefaultDeps, type JnnDeps } from './deps';
 import { readConfig, startupProblems } from './config';
 import { sandboxSharedIdentity } from './identity';
-import { DEMO_ACCOUNT, demoGeocode, seedDemo } from './demo-seed';
+import { DEMO_ACCOUNT, DEMO_STAFF_ACCOUNT, demoGeocode, seedDemo } from './demo-seed';
 import type { Logger } from './logging';
 
 export class StartupError extends Error {
@@ -32,7 +32,7 @@ export async function startServer(env: NodeJS.ProcessEnv, logger: Logger): Promi
   const demo = config.enabled && config.realm === 'sandbox' && env.JNN_R_DEMO === 'true';
   const deps = createDefaultDeps(env, {
     logger,
-    ...(demo ? { sharedIdentity: sandboxSharedIdentity([DEMO_ACCOUNT]), geocode: demoGeocode } : {}),
+    ...(demo ? { sharedIdentity: sandboxSharedIdentity([DEMO_ACCOUNT, DEMO_STAFF_ACCOUNT]), geocode: demoGeocode } : {}),
   });
   const problems = startupProblems(deps.config);
   if (problems.length > 0) throw new StartupError(problems);

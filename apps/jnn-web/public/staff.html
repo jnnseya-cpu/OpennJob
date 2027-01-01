@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Staff console — JNN Workforce Solutions</title>
+  <meta name="description" content="JNN Workforce Solutions staff console: sign in, complete MFA, and publish a role to the job board." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">JNN</span>
+        <span class="brand-name">Staff console</span>
+      </div>
+      <div class="header-actions">
+        <a class="ghost-btn" href="./index.html">View board</a>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-pressed="false">Dark mode</button>
+        <button id="signout-btn" class="ghost-btn" type="button" hidden>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <p class="wrap free-note" role="note">
+    Sandbox — not a live product. Everything here is fictional and resets when the service restarts.
+    Staff accounts complete two-factor authentication every session.
+  </p>
+
+  <main id="main" class="wrap account">
+    <!-- Step 1: sign in -->
+    <section class="panel" id="staff-signin">
+      <h2>Sign in</h2>
+      <form id="signin-form" class="signin-form">
+        <div class="field">
+          <label for="email">Work e-mail</label>
+          <input type="email" id="email" autocomplete="username" value="demo-ops@example.org" required />
+        </div>
+        <div class="field">
+          <label for="secret">Password</label>
+          <input type="password" id="secret" autocomplete="current-password" value="jnn-sandbox-ops" required />
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary-btn">Sign in</button>
+        </div>
+        <p id="signin-error" class="error" role="alert" hidden></p>
+      </form>
+      <p class="hint">Demo operations-lead account: <strong>demo-ops@example.org</strong> / <strong>jnn-sandbox-ops</strong>.</p>
+    </section>
+
+    <!-- Step 2: MFA -->
+    <section class="panel" id="staff-mfa" hidden>
+      <h2>Two-factor authentication</h2>
+      <p class="hint">Add this secret to an authenticator app (Google Authenticator, Authy, 1Password…), then enter the 6-digit code. In the sandbox you can enrol a fresh secret each session.</p>
+      <div class="block" id="mfa-secret-box">
+        <div>
+          <div class="sub-label">Secret (base32)</div>
+          <code id="mfa-secret" class="mono-box">—</code>
+        </div>
+        <button type="button" id="mfa-enroll-btn" class="ghost-btn">Get a secret</button>
+      </div>
+      <form id="mfa-form" class="signin-form">
+        <div class="field">
+          <label for="mfa-code">6-digit code</label>
+          <input type="text" id="mfa-code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary-btn">Verify</button>
+        </div>
+        <p id="mfa-error" class="error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <!-- Step 3: post a job -->
+    <section class="panel" id="staff-post" hidden>
+      <h2>Post a role</h2>
+      <p class="hint">Enter the role. The console runs the gated pipeline for you — client mandate, rate quote, assessment rubric, requisition approval, work arrangement, pay publication — then publishes it to the board.</p>
+      <form id="post-form" class="signin-form">
+        <div class="field">
+          <label for="roleTitle">Role title</label>
+          <input type="text" id="roleTitle" required placeholder="e.g. Energy systems coordinator" />
+        </div>
+        <div class="field">
+          <label for="summary">Summary</label>
+          <input type="text" id="summary" required placeholder="One line about the role" />
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="sector">Sector</label>
+            <input type="text" id="sector" required pattern="[A-Za-z0-9_-]{1,80}" value="energy" />
+          </div>
+          <div class="field">
+            <label for="contractType">Contract</label>
+            <select id="contractType">
+              <option value="Permanent">Permanent</option>
+              <option value="Temporary">Temporary</option>
+              <option value="Fixed-term">Fixed-term</option>
+              <option value="Temp-to-perm">Temp-to-perm</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="location">Location (town/city)</label>
+            <input type="text" id="location" required value="Leeds" />
+          </div>
+          <div class="field">
+            <label for="hours">Hours</label>
+            <input type="text" id="hours" required value="37.5/week" />
+          </div>
+        </div>
+
+        <fieldset class="field">
+          <legend>Work arrangement</legend>
+          <label for="workArrangement" class="sub-label">Type</label>
+          <select id="workArrangement">
+            <option value="ONSITE">On-site</option>
+            <option value="HYBRID">Hybrid</option>
+            <option value="REMOTE">Remote</option>
+          </select>
+          <div id="area-fields">
+            <label for="areaToken" class="sub-label">Coarse area token</label>
+            <input type="text" id="areaToken" pattern="[A-Za-z0-9_-]{1,80}" value="GB-leeds" />
+            <div class="row2">
+              <div>
+                <label for="lat" class="sub-label">Base latitude</label>
+                <input type="number" id="lat" step="0.0001" value="53.8008" />
+              </div>
+              <div>
+                <label for="lon" class="sub-label">Base longitude</label>
+                <input type="number" id="lon" step="0.0001" value="-1.5491" />
+              </div>
+            </div>
+          </div>
+          <label for="territory" class="sub-label">Territory (for hybrid/remote)</label>
+          <input type="text" id="territory" maxlength="80" value="GB" />
+        </fieldset>
+
+        <fieldset class="field">
+          <legend>Pay (published)</legend>
+          <label for="payPeriod" class="sub-label">Per</label>
+          <select id="payPeriod">
+            <option value="ANNUAL">year (salary)</option>
+            <option value="HOUR">hour (wage)</option>
+          </select>
+          <div class="row2">
+            <div>
+              <label for="payMin" class="sub-label">Min £</label>
+              <input type="number" id="payMin" min="1" step="1" value="48000" required />
+            </div>
+            <div>
+              <label for="payMax" class="sub-label">Max £</label>
+              <input type="number" id="payMax" min="1" step="1" value="62000" required />
+            </div>
+          </div>
+          <p class="hint">Published pay only. Undisclosed pay is never shown as a match on the board.</p>
+        </fieldset>
+
+        <div class="actions">
+          <button type="submit" class="primary-btn" id="publish-btn">Publish role</button>
+        </div>
+      </form>
+      <ol id="progress" class="steps" aria-live="polite"></ol>
+      <p id="post-error" class="error" role="alert" hidden></p>
+      <p id="post-done" class="done-note" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Staff console. Sandbox build, fictional data. A radius is for browsing, never eligibility.</p>
+    </div>
+  </footer>
+
+  <script src="./lib.js"></script>
+  <script src="./staff.js"></script>
+</body>
+</html>
