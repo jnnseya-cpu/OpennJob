@@ -24,7 +24,7 @@
     "@playwright/test": "1.56.1",
     "@types/chrome": "^0.0.326",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20.14.0",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
     "esbuild": "^0.25.0",
