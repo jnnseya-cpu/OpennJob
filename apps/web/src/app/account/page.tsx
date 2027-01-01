@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, errorText, setSession, signOut as endSession } from '../../lib/api';
-import type { AgentStatus, Authorisation, PublicUser } from '../../lib/types';
+import { formatMinor } from '../../lib/core';
+import type { AgentStatus, Authorisation, BillingView, PublicUser } from '../../lib/types';
 
 interface Prefs {
   email: boolean;
@@ -37,6 +38,8 @@ export default function AccountPage() {
   const [authMsg, setAuthMsg] = useState('');
   const [prefs, setPrefs] = useState<Prefs>();
   const [reportMsg, setReportMsg] = useState('');
+  const [billing, setBilling] = useState<BillingView>();
+  const [topUpMsg, setTopUpMsg] = useState('');
 
   const [serverVersion, setServerVersion] = useState('');
   useEffect(() => {
@@ -58,7 +61,20 @@ export default function AccountPage() {
     api<Prefs>('/notifications/preferences')
       .then(setPrefs)
       .catch(() => undefined);
+    api<BillingView>('/billing')
+      .then(setBilling)
+      .catch(() => undefined);
   }, []);
+
+  async function topUp() {
+    setTopUpMsg('');
+    try {
+      const res = await api<{ available: boolean; message?: string }>('/billing/topup', { method: 'POST', body: { amountMinor: 1000 } });
+      setTopUpMsg(res.available ? 'Redirecting you to pay…' : res.message ?? 'Top-up is not available yet.');
+    } catch (err) {
+      setTopUpMsg(errorText(err));
+    }
+  }
 
   async function refreshStatus() {
     setStatus(await api<AgentStatus>('/agent/status').catch(() => undefined));
@@ -322,12 +338,43 @@ export default function AccountPage() {
           </button>
         </form>
 
-        <section className="card">
-          <span className="label">Not available yet</span>
-          <ul className="plain small">
-            <li>Plans and billing. Nothing is charged.</li>
-          </ul>
-        </section>
+        {billing ? (
+          <section className="card" aria-label="Credit and billing" data-testid="billing">
+            <span className="label">Credit and billing</span>
+            {billing.charging ? (
+              <>
+                <p className="balance" data-testid="credit-balance">{formatMinor(billing.balanceMinor, billing.currency ?? 'GBP')}</p>
+                <p className="small">
+                  OpennJob is pay-as-you-go: AI work (reading a job against your CV, drafting a statement, tailoring your CV) is charged
+                  from this balance{billing.markup ? `, at ${billing.markup}× the AI provider's own cost` : ''}. When it runs out, drafts
+                  are still made, without AI, and held for you until you have credit again — nothing is ever blocked or sent without you.
+                </p>
+              </>
+            ) : (
+              <p className="small">AI use is free at the moment: nothing is being charged. When pay-as-you-go pricing is switched on, your balance and charges show here.</p>
+            )}
+            <button type="button" className="btn" onClick={topUp}>Top up</button>
+            {topUpMsg ? <p className="small note" role="status">{topUpMsg}</p> : null}
+            {billing.entries.length ? (
+              <table className="ledger small" data-testid="credit-ledger">
+                <thead>
+                  <tr><th scope="col">Date</th><th scope="col">What</th><th scope="col" className="num">Amount</th></tr>
+                </thead>
+                <tbody>
+                  {billing.entries.map((e) => (
+                    <tr key={e.id}>
+                      <td>{new Date(e.at).toLocaleDateString('en-GB')}</td>
+                      <td>{e.kind === 'usage' ? `AI: ${e.reference}` : e.kind === 'grant' ? `Credit added (${e.reference})` : e.kind}</td>
+                      <td className="num">{formatMinor(e.amountMinor, e.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="small muted">No credit activity yet.</p>
+            )}
+          </section>
+        ) : null}
       </div>
     </>
   );

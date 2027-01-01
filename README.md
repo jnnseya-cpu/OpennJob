@@ -195,8 +195,9 @@ How the web app keeps the product rules:
   as PDF or Word, standard screening answers, automatic applications with the exact wording,
   revoke and pause, the daily report switch, receipts and hold reasons in the tracker, and
   interview preparation from an application's sent documents.
-- Not built, and the screens say so: password change while signed in, e-mail change,
-  billing, server-side sign-out.
+- Credit and billing on the Account screen: the credit balance, the recent ledger and whether
+  pay-as-you-go charging is on. Top-up takes no money yet (no payment gateway is connected); the
+  screen says so, and credit is added by an operator grant in the meantime.
 
 **Landing page, dashboard, charts.** `/` is a public landing page (signed-in visitors go to
 `/dashboard/`). The dashboard and the Matches, Tracker, Interview and Profile screens carry charts
@@ -447,7 +448,8 @@ opennjob/
     src/interview.ts          healthcare bank, per-pack bank, STAR prompt, heuristic scorer
     src/passport.ts           credential accessors, training-expiry checks (injectable clock)
     src/llm.ts                LlmPort, AnthropicLlm, FakeLlm
-    src/usage.ts              UsageMeter (ACU), in-memory meter, BitriPayBillingPort (seam)
+    src/usage.ts              UsageMeter (ACU: the daily AI-use ceiling, NFR-5), in-memory meter
+    src/billing.ts            pay-as-you-go: priceTokens (markup over provider cost), credit ledger, PaymentGatewayPort (seam)
     src/events.ts             EventBus, in-process implementation
     src/repository.ts         Repository interface, in-memory implementation
     src/sources/              Greenhouse, Lever, Ashby, Adzuna, Reed adapters, demo jobs, de-duplication
@@ -519,6 +521,9 @@ instead. The user a request acts for is taken from the token and from nowhere el
 | `GET /interview/questions?role=&category=` | The healthcare question bank |
 | `GET /interview/questions?pack=` | The questions of one industry pack (ids such as `rail-2`, usable as `questionId`) |
 | `GET /usage` | ACU usage records and totals |
+| `GET /billing` | Credit balance, recent ledger and whether pay-as-you-go charging is on |
+| `POST /billing/topup` | Begin a top-up; reports "not available yet" until a payment gateway is connected |
+| `POST /operator/credit` | Operator only (`OPENNJOB_OPERATOR_KEY`): add credit to a named account |
 | `GET /health` | `{ status, persistence, database }`; 503 when the database cannot be reached. No auth |
 
 `GET /applications/:id`, `GET /interview/questions`, `GET /usage` and `GET /health` were
@@ -763,7 +768,7 @@ employer accounts, and nothing checks who the employer is or moderates what is p
 | Terms and privacy notice | The versions accepted at registration (`draft-1`) refer to documents that do not exist. |
 | LLM | `AnthropicLlm` uses the official `@anthropic-ai/sdk`, but **no real call to Anthropic has been made by this code** (no API key was available where it was built). Its request/response mapping is tested with a stub client. |
 | Model name | `OPENNJOB_MODEL`, default `claude-opus-5-5` (Claude Opus 5.5, the current default Claude model as of 6 October 2026), at `OPENNJOB_LLM_EFFORT` (default `medium`). Requests leave room for the model's thinking, use the server-side refusal fallback, and treat a refusal as a failed call, so the no-AI draft is used. Checked against the real SDK with a local stand-in server; no real Anthropic call has been made from this repository. `deploy/set-keys.sh claude` adds the key on the server and checks it with a model lookup (no cost). |
-| Billing | `UsageMeter` records ACU per LLM call (in the `usage_records` table with PostgreSQL). The ACU formula (1 ACU per 1,000 tokens) is a placeholder. `BitriPayBillingPort` is an interface with **no implementation**; it states what OpennJob needs and does not describe BitriPay's real API. |
+| Billing | Pay-as-you-go on prepaid credits (`src/billing.ts`). AI usage is priced per call at a markup over the AI provider's token cost (`priceTokens`; owner's decision 4×) and debited from a credit ledger (`credit_entries`), **but only when a rate card is configured** (`OPENNJOB_BILLING_CURRENCY` + the provider's token rates); with none, AI usage is free and nothing is charged — that is the state in this repository. No real payment has been taken: `PaymentGatewayPort` (Stripe / BitriPay / KODA) is an interface with **no implementation** and no fake, so top-up cannot take money; credit is added only by an operator grant. `UsageMeter` still records ACU per call as OpennJob's own daily AI-use ceiling (NFR-5, placeholder formula 1 ACU per 1,000 tokens), not as a charge. |
 | Events | In-process `EventBus`. Events are also appended to the event log (the `events` table with PostgreSQL). |
 | CV input | Pasted text, or a PDF or Word (.docx) file turned into text for the person to check (`pdfjs-dist`, `mammoth`). Scanned PDFs give no text; there is no OCR. |
 | Statement drafting without an LLM | A list of the matching sentences copied from the CV, in criteria order. It cannot invent anything, and it is not polished prose. |

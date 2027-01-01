@@ -173,6 +173,15 @@ export interface SearchPlanView {
   warnings?: string[];
 }
 
+/** GET /billing: the person's credit balance, recent ledger and whether charging is on. */
+export interface BillingView {
+  charging: boolean;
+  currency: string | null;
+  markup: number | null;
+  balanceMinor: number;
+  entries: { id: string; kind: string; amountMinor: number; currency: string; reference: string; at: string }[];
+}
+
 /** GET /agent/interview-rates */
 export interface InterviewRates {
   bands: { label: string; from: number; to: number; sent: number; outcomes: number; interviews: number; rate?: number }[];

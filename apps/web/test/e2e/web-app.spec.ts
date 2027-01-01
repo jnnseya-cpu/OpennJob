@@ -459,6 +459,11 @@ test('account: export downloads everything held; delete needs the password and r
   await page.getByRole('link', { name: 'Account' }).click();
   await expect(page.getByText(EMAIL)).toBeVisible();
 
+  // Credit and billing: no rate card is configured in the test build, so AI use is free and honestly says so.
+  const billing = page.getByTestId('billing');
+  await expect(billing).toBeVisible();
+  await expect(billing.getByText(/AI use is free at the moment/)).toBeVisible();
+
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download my data' }).click()]);
   const exported = JSON.parse(readFileSync((await download.path()) as string, 'utf8')) as { user: { email: string }; profile: { cvText: string }; applications: unknown[] };
   expect(exported.user.email).toBe(EMAIL);

@@ -212,10 +212,14 @@ Every item here is open. None has a workaround in the code.
       against the employer, and employer replies are not tracked.
 - [ ] No change-password route while signed in (the reset link is the only way) and no
       change-email route.
-- [ ] **Billing (BitriPay) is not implemented.** Usage is metered in "ACU" with a
-      placeholder formula. `BitriPayBillingPort` is an interface with no implementation,
-      and it does not describe BitriPay's real API. There are no plans, prices, invoices
-      or payment flows.
+- [ ] **Pay-as-you-go billing is built but takes no money.** AI usage is priced per call at
+      a markup over the provider's token cost and debited from a prepaid credit ledger
+      (`packages/core/src/billing.ts`, `credit_entries`), tested end to end. It is OFF until the
+      owner configures a currency and the provider's token rates (`OPENNJOB_BILLING_*`); with
+      none, AI usage is free. No real payment has been taken: `PaymentGatewayPort` (Stripe /
+      BitriPay / KODA) has no implementation, so top-up cannot charge; credit is added only by an
+      operator grant (`POST /operator/credit`). Still to do for a paid launch: supply real
+      provider rates, write and review a gateway adapter, and confirm one real charge end to end.
 - [ ] No sign-out on the server, no refresh tokens, no way to revoke one token, no
       multi-factor authentication, no account lock-out beyond the rate limit. A stolen
       access token works until it expires (one hour by default).

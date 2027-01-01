@@ -93,21 +93,8 @@ export function meteredLlm(
   };
 }
 
-/**
- * ============================ NOT IMPLEMENTED - SEAM ONLY ============================
- * BitriPay is the group's own payment rail. Its real API is NOT known to this codebase
- * and nothing below describes it. This interface only states what OpennJob needs from a
- * billing provider, in OpennJob's own terms. The developer who integrates BitriPay writes
- * an adapter that implements this port against BitriPay's actual API and may reshape
- * this interface to fit. There is deliberately no implementation and no fake.
- * =====================================================================================
- */
-export interface BitriPayBillingPort {
-  /** Charge (or deduct from a prepaid balance) the ACU consumed by a user in a period. */
-  settleUsage(input: {
-    userId: string;
-    acu: number;
-    periodStart: string;
-    periodEnd: string;
-  }): Promise<{ reference: string }>;
-}
+// Billing lives in ./billing.ts now. OpennJob is pay-as-you-go on prepaid credits: AI usage is
+// priced per call at a markup over the provider's token cost (priceTokens) and debited from a
+// credit ledger, and top-ups go through PaymentGatewayPort (Stripe / BitriPay / KODA). The earlier
+// ACU-settlement seam (BitriPayBillingPort) is superseded and removed. ACU is still recorded above
+// as OpennJob's own daily AI-use ceiling (NFR-5), not as a charge.
