@@ -25,6 +25,7 @@ import {
 } from '@opennjob/core';
 import type { Clock, EventBus, FetchLike, JobSourceAdapter, LlmPort, Repository, SearchSource, UsageMeter } from '@opennjob/core';
 import { cipherFromEnv, parseDataKey } from './crypto';
+import { StripeGateway } from './stripe';
 import { consoleJsonLogger } from './logging';
 import type { Logger } from './logging';
 import { PostgresRepository, PostgresUsageMeter, createPool } from './postgres';
@@ -476,6 +477,19 @@ export function createDefaultDeps(env: Env = process.env, fetchFn: FetchLike = t
   else if (config.devMailboxDir && !isProduction(env)) deps.emailSender = fileMailbox(config.devMailboxDir);
   const llm = buildLlm(env);
   if (llm) deps.llm = llm;
+
+  // Payment gateway for in-app credit top-ups. Stripe is wired when its two secrets and a public
+  // app URL (Stripe requires absolute return URLs) are all set; otherwise top-ups stay operator-only.
+  const stripeKey = (env.OPENNJOB_STRIPE_SECRET_KEY ?? '').trim();
+  const stripeWebhookSecret = (env.OPENNJOB_STRIPE_WEBHOOK_SECRET ?? '').trim();
+  const stripeAppUrl = config.brand?.appUrl ?? '';
+  if (stripeKey && stripeWebhookSecret) {
+    if (/^https?:\/\//.test(stripeAppUrl)) {
+      deps.payments = new StripeGateway({ secretKey: stripeKey, webhookSecret: stripeWebhookSecret, appUrl: stripeAppUrl });
+    } else {
+      logger.warn({ msg: 'Stripe keys are set but OPENNJOB_APP_URL is not an absolute URL: top-ups stay operator-only.' });
+    }
+  }
   return deps;
 }
 

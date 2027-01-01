@@ -212,14 +212,17 @@ Every item here is open. None has a workaround in the code.
       against the employer, and employer replies are not tracked.
 - [ ] No change-password route while signed in (the reset link is the only way) and no
       change-email route.
-- [ ] **Pay-as-you-go billing is built but takes no money.** AI usage is priced per call at
-      a markup over the provider's token cost and debited from a prepaid credit ledger
-      (`packages/core/src/billing.ts`, `credit_entries`), tested end to end. It is OFF until the
-      owner configures a currency and the provider's token rates (`OPENNJOB_BILLING_*`); with
-      none, AI usage is free. No real payment has been taken: `PaymentGatewayPort` (Stripe /
-      BitriPay / KODA) has no implementation, so top-up cannot charge; credit is added only by an
-      operator grant (`POST /operator/credit`). Still to do for a paid launch: supply real
-      provider rates, write and review a gateway adapter, and confirm one real charge end to end.
+- [ ] **Pay-as-you-go billing is built, with a Stripe gateway, but no real payment has been
+      taken.** AI usage is priced per call at a markup over the provider's token cost and debited
+      from a prepaid credit ledger (`packages/core/src/billing.ts`, `credit_entries`), tested end
+      to end. It is OFF until the owner configures a currency and the provider's token rates
+      (`OPENNJOB_BILLING_*`); with none, AI usage is free. `PaymentGatewayPort` now has a Stripe
+      implementation (`apps/api/src/stripe.ts`: hosted Checkout + signed webhook, credit added
+      idempotently), enabled by `OPENNJOB_STRIPE_SECRET_KEY` + `OPENNJOB_STRIPE_WEBHOOK_SECRET` +
+      `OPENNJOB_APP_URL`; otherwise credit is added by an operator grant (`POST /operator/credit`).
+      The Stripe path is covered by unit tests with an injected fetch and a fixed clock. Still to do
+      for a paid launch: supply real provider rates; create the Stripe account, keys and webhook
+      endpoint; and confirm one real charge and one real top-up end to end against live Stripe.
 - [ ] No sign-out on the server, no refresh tokens, no way to revoke one token, no
       multi-factor authentication, no account lock-out beyond the rate limit. A stolen
       access token works until it expires (one hour by default).

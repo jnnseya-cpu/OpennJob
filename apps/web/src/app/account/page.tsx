@@ -69,8 +69,13 @@ export default function AccountPage() {
   async function topUp() {
     setTopUpMsg('');
     try {
-      const res = await api<{ available: boolean; message?: string }>('/billing/topup', { method: 'POST', body: { amountMinor: 1000 } });
-      setTopUpMsg(res.available ? 'Redirecting you to pay…' : res.message ?? 'Top-up is not available yet.');
+      const res = await api<{ available: boolean; message?: string; redirectUrl?: string }>('/billing/topup', { method: 'POST', body: { amountMinor: 1000 } });
+      if (res.available && res.redirectUrl) {
+        setTopUpMsg('Redirecting you to pay…');
+        window.location.assign(res.redirectUrl);
+        return;
+      }
+      setTopUpMsg(res.message ?? 'Top-up is not available yet.');
     } catch (err) {
       setTopUpMsg(errorText(err));
     }

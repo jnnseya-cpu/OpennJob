@@ -92,6 +92,16 @@ export interface PaymentGatewayPort {
   readonly provider: 'stripe' | 'bitripay' | 'koda';
   /** Begin a top-up; returns where to send the person to pay and a reference to reconcile. */
   beginTopUp(input: { userId: string; amountMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }>;
-  /** Confirm a gateway callback is genuine and settled; returns the amount to credit. */
-  confirmTopUp(input: { reference: string; payload: unknown }): Promise<{ settledMinor: number; currency: string }>;
+  /**
+   * Confirm a gateway callback (webhook) is genuine and settled. `payload` is the provider's raw
+   * signed notification. On a genuine, paid top-up it returns whom to credit, how much, and a
+   * globally unique `reference` (the provider's event id) the caller keys on so a replayed webhook
+   * credits only once. A well-formed notification that is not a settled top-up (a different event
+   * type, or an unpaid session) returns `credited: false` and nothing is charged. A forged or
+   * malformed notification (bad signature, stale timestamp) throws.
+   */
+  confirmTopUp(input: { payload: unknown }): Promise<
+    | { credited: true; userId: string; reference: string; settledMinor: number; currency: string }
+    | { credited: false }
+  >;
 }

@@ -74,6 +74,7 @@ const ROUTES = [
   'POST /auth/register',
   'POST /auth/verify-email',
   'POST /billing/topup',
+  'POST /billing/stripe/webhook',
   'POST /employer/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
@@ -94,7 +95,7 @@ const ROUTES = [
 /** Routes that carry no user data and take no user token. */
 const NOT_USER_SCOPED = ['GET /auth/versions', 'GET /health', 'GET /health/version', 'GET /interview/questions', 'POST /auth/login', 'POST /auth/refresh', 'POST /auth/logout', 'POST /auth/register', 'POST /employer/jobs',
   'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id', 'POST /operator/credit',
-  'POST /admin/auth/login', 'POST /admin/auth/mfa', 'POST /admin/auth/enroll'];
+  'POST /admin/auth/login', 'POST /admin/auth/mfa', 'POST /admin/auth/enroll', 'POST /billing/stripe/webhook'];
 
 const B_ID = 'user-b';
 /** Fictional. A site manager, so B's matches differ from A's (a nurse). */

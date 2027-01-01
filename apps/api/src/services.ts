@@ -1160,4 +1160,38 @@ export class OpennJobService {
     const started = await this.deps.payments.beginTopUp({ userId, amountMinor: input.amountMinor, currency: this.deps.config.rateCard?.currency ?? 'GBP' });
     return { available: true as const, provider: this.deps.payments.provider, ...started };
   }
+
+  /**
+   * Handle a payment-gateway webhook (Stripe). The gateway verifies the notification's signature;
+   * a forged or stale one throws (the route answers 400). A genuine, settled top-up adds a `topup`
+   * credit line for the person the gateway names, keyed on the gateway's event id so a replayed
+   * webhook credits only once. A well-formed notification that is not a settled top-up is
+   * acknowledged without crediting, so the gateway does not keep retrying.
+   */
+  async confirmGatewayWebhook(payload: { rawBody: string; signature: string }) {
+    if (!this.deps.payments) throw new NotFoundException('No payment gateway is configured.');
+    let result;
+    try {
+      result = await this.deps.payments.confirmTopUp({ payload });
+    } catch {
+      // A bad signature or malformed notification. Do not leak the reason.
+      throw new BadRequestException('Webhook could not be verified.');
+    }
+    if (!result.credited) return { ok: true as const, credited: false as const };
+
+    const existing = await this.deps.repository.findCreditEntryByReference(result.reference);
+    if (existing) return { ok: true as const, credited: false as const, duplicate: true as const };
+
+    await this.deps.repository.appendCreditEntry({
+      id: this.deps.newId(),
+      userId: result.userId,
+      kind: 'topup',
+      amountMinor: Math.abs(result.settledMinor),
+      currency: result.currency,
+      reference: result.reference,
+      at: this.now(),
+    });
+    await this.emit(result.userId, 'billing.topup.settled', { provider: this.deps.payments.provider, amountMinor: Math.abs(result.settledMinor) });
+    return { ok: true as const, credited: true as const };
+  }
 }

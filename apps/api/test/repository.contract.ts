@@ -499,6 +499,17 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.creditBalanceMinor(b)).toBe(0);
       });
 
+      it('finds a credit entry by its reference, for gateway top-up idempotency', async () => {
+        expect(await repo.findCreditEntryByReference('evt_none')).toBeNull();
+        const ref = unique('evt');
+        await repo.appendCreditEntry({ id: unique('cr'), userId: a, kind: 'topup', amountMinor: 2000, currency: 'GBP', reference: ref, at: '2027-01-02T00:00:00.000Z' });
+        const found = await repo.findCreditEntryByReference(ref);
+        expect(found?.userId).toBe(a);
+        expect(found?.amountMinor).toBe(2000);
+        expect(found?.kind).toBe('topup');
+        await repo.deleteCreditForUser(a);
+      });
+
       it('keeps admins as a separate realm: create, find, enrol MFA, count, and reject a duplicate email', async () => {
         const before = await repo.countAdmins();
         const id = unique('admin');

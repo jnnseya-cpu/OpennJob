@@ -50,7 +50,9 @@ services:
       OPENNJOB_DATA_KEY: ${OPENNJOB_DATA_KEY:?Set OPENNJOB_DATA_KEY}
       # One proxy (Caddy) in front: trust exactly one hop so the rate limit sees the real client.
       OPENNJOB_TRUST_PROXY: ${OPENNJOB_TRUST_PROXY:-1}
-      OPENNJOB_REGISTRATION_ALLOWLIST: ${OPENNJOB_REGISTRATION_ALLOWLIST:?Set the invited addresses (private pilot)}
+      # Registration. Empty = open to everyone (pay-as-you-go). Set a comma-separated address list
+      # to restrict to invited people (the private pilot). Default is open.
+      OPENNJOB_REGISTRATION_ALLOWLIST: ${OPENNJOB_REGISTRATION_ALLOWLIST:-}
       OPENNJOB_TERMS_VERSION: ${OPENNJOB_TERMS_VERSION:-draft-1}
       OPENNJOB_PRIVACY_VERSION: ${OPENNJOB_PRIVACY_VERSION:-draft-1}
       # The OpennJob extension (its ID is fixed by the public key in apps/extension/manifest.json).
@@ -105,6 +107,18 @@ services:
       # TOTP MFA at first sign-in. Unset = no admin is created. A weak password is refused.
       OPENNJOB_ADMIN_EMAIL: ${OPENNJOB_ADMIN_EMAIL:-}
       OPENNJOB_ADMIN_PASSWORD: ${OPENNJOB_ADMIN_PASSWORD:-}
+      # Pay-as-you-go billing. OFF until a currency AND the AI provider's own token rates are set
+      # (per 1,000,000 tokens, in minor units). Then each AI call costs markup x the provider cost
+      # against prepaid credit; markup defaults to 4. Supply the real provider rates — none are
+      # invented in code. Leave unset to keep AI free.
+      OPENNJOB_BILLING_CURRENCY: ${OPENNJOB_BILLING_CURRENCY:-}
+      OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN: ${OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN:-0}
+      OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN: ${OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN:-0}
+      OPENNJOB_BILLING_MARKUP: ${OPENNJOB_BILLING_MARKUP:-4}
+      # Stripe, for in-app credit top-ups. Both secrets plus OPENNJOB_APP_URL (set above) enable it;
+      # otherwise credit is added by the operator. Webhook endpoint: POST /api/billing/stripe/webhook.
+      OPENNJOB_STRIPE_SECRET_KEY: ${OPENNJOB_STRIPE_SECRET_KEY:-}
+      OPENNJOB_STRIPE_WEBHOOK_SECRET: ${OPENNJOB_STRIPE_WEBHOOK_SECRET:-}
       # Daily jobs on London time: 06:00 discovery, 09:00 report, 03:00 retention (if set).
       OPENNJOB_SCHEDULER: ${OPENNJOB_SCHEDULER:-true}
       OPENNJOB_OPERATOR_EMAIL: ${OPENNJOB_OPERATOR_EMAIL:-}

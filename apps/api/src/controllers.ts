@@ -573,4 +573,22 @@ export class BillingController {
   topup(@CurrentUser() userId: string, @Body(new ZodPipe(topUpSchema)) body: TopUpInput) {
     return this.service.requestTopUp(userId, body);
   }
+
+  /**
+   * Payment-gateway webhook (Stripe). Public: it carries no user token — the gateway's own signed
+   * signature, verified in the service, is the authentication. The raw request bytes are read so
+   * the signature matches; the person to credit and the amount come from the signed notification.
+   */
+  @Public()
+  @Post('stripe/webhook')
+  @HttpCode(200)
+  stripeWebhook(@Req() req: { rawBody?: Buffer; body?: unknown; headers: Record<string, string | string[] | undefined> }) {
+    const rawBody = Buffer.isBuffer(req.rawBody)
+      ? req.rawBody.toString('utf8')
+      : typeof req.body === 'string'
+        ? req.body
+        : JSON.stringify(req.body ?? {});
+    const signature = String(req.headers['stripe-signature'] ?? '');
+    return this.service.confirmGatewayWebhook({ rawBody, signature });
+  }
 }

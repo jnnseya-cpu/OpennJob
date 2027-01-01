@@ -56,7 +56,14 @@ export async function createApp(deps: OpennJobDeps, options: { trustProxy?: stri
     methods: ['GET', 'PUT', 'POST', 'DELETE'],
     maxAge: 600,
   });
-  app.useBodyParser('json', { limit: deps.config.bodyLimit });
+  // Keep the exact bytes of each JSON body so the Stripe webhook route can verify its signature
+  // (a parsed-and-reserialised body would not match the signature). rawBody is read there only.
+  app.useBodyParser('json', {
+    limit: deps.config.bodyLimit,
+    verify: (req: { rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
+      req.rawBody = buf;
+    },
+  });
   // CV upload (PRO-1) is the one route that takes a file: a raw PDF or Word body, at most 5 MB.
   app.useBodyParser('raw', { limit: CV_MAX_BYTES, type: [CV_TYPES.pdf, CV_TYPES.docx] });
   // Responses carry personal data: never let a shared cache keep one.
