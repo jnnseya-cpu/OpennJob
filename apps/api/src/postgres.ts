@@ -572,7 +572,8 @@ export class PostgresRepository implements Repository {
     const userId = r.user_id as string;
     const id = r.id as string;
     const snapshot = JSON.parse(this.cipher.decrypt(r.snapshot as string, `career.opp:${userId}:${id}`)) as OpportunitySnapshot;
-    return present<OpportunityRecord>({
+    // jobId is a required key that may be null; present() would strip a null, so set it after.
+    const rec = present<OpportunityRecord>({
       id,
       userId,
       campaignId: r.campaign_id as string,
@@ -594,6 +595,8 @@ export class PostgresRepository implements Repository {
       createdAt: iso(r.created_at),
       updatedAt: iso(r.updated_at),
     });
+    rec.jobId = (r.job_id as string | null) ?? null;
+    return rec;
   }
   async listOpportunities(userId: string): Promise<OpportunityRecord[]> {
     const { rows } = await this.db.query('SELECT * FROM opportunity_records WHERE user_id = $1 ORDER BY created_at DESC', [userId]);
