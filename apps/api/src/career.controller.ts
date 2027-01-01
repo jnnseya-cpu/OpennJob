@@ -13,6 +13,7 @@ import {
   draftMessageSchema,
   milestoneSchema,
   pursueSchema,
+  recordOutcomeFeedbackSchema,
   saveRevisionSchema,
   taskStatusSchema,
   updateCampaignSchema,
@@ -31,6 +32,7 @@ import type {
   DraftMessageInput,
   MilestoneInput,
   PursueInput,
+  RecordOutcomeFeedbackInput,
   SaveRevisionInput,
   TaskStatusInput,
   UpdateCampaignInput,
@@ -202,10 +204,28 @@ export class CareerController {
     return this.service.plan(userId);
   }
 
+  // JH-09 downloadable application pack
+  @Get('opportunities/:id/pack')
+  applicationPack(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.applicationPack(userId, id);
+  }
+
   // JH-14 outcome diagnosis
   @Get('diagnostics')
   diagnostics(@CurrentUser() userId: string) {
     return this.service.diagnostics(userId);
+  }
+
+  // JH-14 outcome feedback (candidate-recorded; labelled provenance)
+  @Get('outcome-feedback')
+  outcomeFeedback(@CurrentUser() userId: string) {
+    return this.service.listOutcomeFeedback(userId);
+  }
+
+  @Post('applications/:linkId/outcome-feedback')
+  @HttpCode(201)
+  recordOutcomeFeedback(@CurrentUser() userId: string, @Param('linkId') linkId: string, @Body(new ZodPipe(recordOutcomeFeedbackSchema)) body: RecordOutcomeFeedbackInput) {
+    return this.service.recordOutcomeFeedback(userId, linkId, body);
   }
 
   // JH-15 offers

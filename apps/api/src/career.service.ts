@@ -4,9 +4,14 @@ import {
   MAX_FOLLOWUPS,
   FOLLOWUP_SEQUENCE,
   addWorkingDays,
+  buildApplicationPack,
   buildPositioning,
   canonicalOpportunityKey,
   compareOffers,
+  coverLetterFileName,
+  coverLetterPdf,
+  coverLetterText,
+  cvPdf,
   deriveFreshness,
   diagnoseCampaign,
   documentAlignment,
@@ -16,6 +21,7 @@ import {
   planDay,
   preferencesOf,
   qualifyOpportunity,
+  summariseOutcomeFeedback,
   vacancyIntelligence,
 } from '@opennjob/core';
 import type {
@@ -33,9 +39,11 @@ import type {
   CvRevision,
   EvidenceClaim,
   InterviewPrepPack,
+  Job,
   MilestoneType,
   OpportunityQualification,
   OpportunityRecord,
+  OutcomeFeedbackRecord,
   Passport,
   PlanSignal,
   PlannedAction,
@@ -56,6 +64,7 @@ import type {
   CreateWatchInput,
   MilestoneInput,
   PursueInput,
+  RecordOutcomeFeedbackInput,
   SaveRevisionInput,
   UpdateCampaignInput,
   UpdateClaimInput,
@@ -728,6 +737,63 @@ export class CareerService {
     return { opportunityId: opp.id, jobId: opp.jobId, applicationId: link?.applicationId ?? null, alignment: documentAlignment(match), intelligence };
   }
 
+  /**
+   * JH-09 / JH-T27 — a downloadable application pack for one opportunity. Selectable plain text plus
+   * the CV and (when prepared) the cover letter as PDFs, a content hash and a path-safe file name.
+   * User-scoped: getOpportunity rejects another user's id, so there is no cross-user download.
+   */
+  async applicationPack(userId: string, opportunityId: string) {
+    this.ensureEnabled();
+    const opp = await this.getOpportunity(userId, opportunityId);
+    const profile = await this.deps.repository.getProfile(userId);
+    if (!profile) throw new BadRequestException('Add your CV first');
+    const link = await this.deps.repository.findApplicationLinkByOpportunity(userId, opportunityId);
+    const application = link?.applicationId ? await this.deps.repository.getApplication(userId, link.applicationId) : undefined;
+    const cvText = application?.tailoredCv || profile.cvText;
+    const statement = application?.statement;
+
+    // Align only when the opportunity is linked to a catalogue vacancy (same rule as the studio).
+    let alignment: AlignmentReport | undefined;
+    let job: Job | undefined;
+    if (opp.jobId) {
+      job = await this.deps.repository.getJob(opp.jobId);
+      if (job) {
+        const passport = (await this.deps.repository.getPassport(userId)) ?? ({ rightToWorkConfirmed: false, training: [], referees: [] } as Passport);
+        alignment = documentAlignment(matchJob(job, profile.cvText, passport, preferencesOf(profile)));
+      }
+    }
+
+    const latestRevision = (await this.deps.repository.listCvRevisions(userId))[0];
+    const pack = buildApplicationPack({
+      opportunityId: opp.id,
+      title: opp.title,
+      employer: opp.employer,
+      ...(opp.location ? { location: opp.location } : {}),
+      ...(opp.sourceRef ? { source: opp.sourceRef } : {}),
+      cvText,
+      ...(statement ? { statement } : {}),
+      ...(alignment ? { alignment } : {}),
+      generatedAt: this.now(),
+      revision: latestRevision?.contentHash ?? 'cv-unversioned',
+    });
+    const contentHash = this.hash(pack.text);
+
+    // PDF assets, base64-encoded; reuse the existing renderers. The cover letter needs a job + statement.
+    const assets: { name: string; contentType: string; base64: string }[] = [
+      { name: `${pack.fileName}-cv.pdf`, contentType: 'application/pdf', base64: Buffer.from(cvPdf(cvText)).toString('base64') },
+    ];
+    if (statement && (job || opp.jobId)) {
+      const letterJob = { title: job?.title ?? opp.title, employer: job?.employer ?? opp.employer };
+      assets.push({
+        name: coverLetterFileName(profile),
+        contentType: 'application/pdf',
+        base64: Buffer.from(coverLetterPdf(coverLetterText(statement, profile, letterJob, new Date(this.now())))).toString('base64'),
+      });
+    }
+
+    return { opportunityId: opp.id, applicationId: link?.applicationId ?? null, fileName: `${pack.fileName}.txt`, contentHash, revision: pack.revision, text: pack.text, assets };
+  }
+
   // ----- JH-14 outcome intelligence (deterministic; computed from the candidate's own data) ---
 
   async diagnostics(userId: string) {
@@ -743,7 +809,37 @@ export class CareerService {
         milestones: milestones.map((m) => ({ eventType: m.eventType, occurredAt: m.occurredAt })),
       };
     }));
-    return diagnoseCampaign(events, this.now());
+    const feedback = summariseOutcomeFeedback(await this.deps.repository.listOutcomeFeedback(userId));
+    return { ...diagnoseCampaign(events, this.now()), feedback };
+  }
+
+  // ----- JH-14 outcome feedback (candidate-recorded; labelled provenance; never invents a cause) --
+
+  async recordOutcomeFeedback(userId: string, linkId: string, input: RecordOutcomeFeedbackInput): Promise<OutcomeFeedbackRecord> {
+    this.ensureEnabled();
+    const link = await this.deps.repository.getApplicationLink(userId, linkId);
+    if (!link) throw new NotFoundException('Application not found');
+    const now = this.now();
+    const record: OutcomeFeedbackRecord = {
+      id: this.deps.newId(),
+      userId,
+      linkId,
+      disposition: input.disposition,
+      // The candidate states the provenance; the platform never upgrades it or fabricates employer words.
+      provenance: input.provenance ?? (input.feedbackText ? 'candidate_observation' : 'unknown'),
+      ...(input.feedbackText ? { feedbackText: input.feedbackText } : {}),
+      ...(input.stage ? { stage: input.stage } : {}),
+      occurredAt: input.occurredAt ?? now,
+      createdAt: now,
+    };
+    await this.deps.repository.saveOutcomeFeedback(record);
+    await this.emit(userId, 'career.outcome_recorded', { disposition: record.disposition, provenance: record.provenance });
+    return record;
+  }
+
+  async listOutcomeFeedback(userId: string) {
+    this.ensureEnabled();
+    return summariseOutcomeFeedback(await this.deps.repository.listOutcomeFeedback(userId));
   }
 
   // ----- JH-15 offers (candidate-recorded; deterministic comparison; never negotiates/commits) --
@@ -888,6 +984,7 @@ export class CareerService {
       this.deps.repository.listWatches(userId),
     ]);
     const watchlist = await Promise.all(watches.map(async (w) => ({ ...w, signals: await this.deps.repository.listSignals(userId, w.id) })));
-    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks, offers, watchlist };
+    const outcomeFeedback = await this.deps.repository.listOutcomeFeedback(userId);
+    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks, offers, watchlist, outcomeFeedback };
   }
 }

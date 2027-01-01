@@ -173,6 +173,30 @@ export default function CampaignPage() {
     }
   }
 
+  async function downloadPack(id: string) {
+    try {
+      const r = await api<{ fileName: string; text: string; assets: { name: string; contentType: string; base64: string }[] }>(`/career/opportunities/${id}/pack`);
+      const save = (name: string, part: BlobPart, type: string) => {
+        const blob = new Blob([part], { type });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+      save(r.fileName, r.text, 'text/plain;charset=utf-8');
+      for (const asset of r.assets) {
+        const raw = atob(asset.base64);
+        const bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+        save(asset.name, bytes.buffer as ArrayBuffer, asset.contentType);
+      }
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
+
   async function interviewPrep(id: string) {
     try {
       const r = await api<{ prep: { responsibilities: string[]; starBank: unknown[]; questionsForEmployer: string[] } }>(`/career/opportunities/${id}/interview`);
@@ -480,6 +504,7 @@ export default function CampaignPage() {
                   ) : (
                     <button className="linklike" onClick={() => qualify(o.id)}>Priority score</button>
                   )}
+                  <button className="linklike" onClick={() => downloadPack(o.id)}>Download pack</button>
                   {(() => {
                     const s = aligns[o.id];
                     if (s === undefined) return <button className="linklike" onClick={() => alignment(o.id)}>Alignment</button>;

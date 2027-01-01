@@ -5,6 +5,7 @@ dist/
 # Playwright output
 test-results/
 playwright-report/
+**/test/e2e/__screenshots__/
 blob-report/
 playwright/.cache/
 

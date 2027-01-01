@@ -201,6 +201,18 @@ export const createSignalSchema = z
   .strict();
 export type CreateSignalInput = z.infer<typeof createSignalSchema>;
 
+// JH-14 outcome feedback. Provenance is candidate-stated; feedbackText is their exact words.
+export const recordOutcomeFeedbackSchema = z
+  .object({
+    disposition: z.enum(['rejected', 'withdrawn', 'no_response', 'progressed', 'on_hold', 'other']),
+    provenance: z.enum(['explicit_feedback', 'candidate_observation', 'ai_hypothesis', 'unknown']).optional(),
+    feedbackText: optText(5_000),
+    stage: optText(300),
+    occurredAt: isoTimestamp.optional(),
+  })
+  .strict();
+export type RecordOutcomeFeedbackInput = z.infer<typeof recordOutcomeFeedbackSchema>;
+
 export const milestoneSchema = z
   .object({
     eventType: z.enum(MILESTONE_TYPES as unknown as [string, ...string[]]),

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailTakenError, SYSTEM_USER_ID, createSampleSource } from '@opennjob/core';
 import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, Repository, UsageMeter, UsageRecord, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OutcomeFeedbackRecord } from '@opennjob/core';
 
 /**
  * THE REPOSITORY CONTRACT. One suite, run against every implementation of Repository
@@ -897,6 +897,15 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect((await repo.listSignals(a, `${a}-watch1`)).length).toBe(0);
       });
 
+      it('stores outcome feedback and scopes it by user', async () => {
+        const link: ApplicationLink = { id: `${a}-link1`, userId: a, opportunityId: `${a}-opp1`, applicationId: `${a}-app-1`, externalRef: null, openingReason: 'priority', routeType: 'platform', createdAt: NOW, updatedAt: NOW };
+        await repo.saveApplicationLink(link);
+        const record: OutcomeFeedbackRecord = { id: `${a}-of1`, userId: a, linkId: `${a}-link1`, disposition: 'rejected', provenance: 'explicit_feedback', feedbackText: 'A fictional recruiter note.', stage: 'after first interview', occurredAt: NOW, createdAt: NOW };
+        await repo.saveOutcomeFeedback(record);
+        expect(await repo.listOutcomeFeedback(a)).toEqual([record]);
+        expect(await repo.listOutcomeFeedback(b)).toEqual([]);
+      });
+
       it('deleteCareerDataForUser removes only that user’s career data', async () => {
         await repo.saveCampaign(campaign(`${a}-camp`, a));
         await repo.saveCampaign(campaign(`${b}-camp`, b));
@@ -905,12 +914,15 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         await repo.saveOffer({ id: `${a}-o`, userId: a, employer: 'E', role: 'R', status: 'received', valuesStated: true, createdAt: NOW, updatedAt: NOW });
         await repo.saveWatch({ id: `${a}-w`, userId: a, campaignId: `${a}-camp`, employer: 'E', status: 'watching', createdAt: NOW, updatedAt: NOW });
         await repo.saveSignal({ id: `${a}-s`, userId: a, watchId: `${a}-w`, summary: 's', observedAt: NOW, confidence: 'low', createdAt: NOW });
+        await repo.saveApplicationLink({ id: `${a}-l`, userId: a, opportunityId: `${a}-opp1`, applicationId: `${a}-app`, externalRef: null, openingReason: 'priority', routeType: 'platform', createdAt: NOW, updatedAt: NOW });
+        await repo.saveOutcomeFeedback({ id: `${a}-of`, userId: a, linkId: `${a}-l`, disposition: 'rejected', provenance: 'unknown', occurredAt: NOW, createdAt: NOW });
         await repo.deleteCareerDataForUser(a);
         expect(await repo.getActiveCampaign(a)).toBeUndefined();
         expect((await repo.listContacts(a)).length).toBe(0);
         expect((await repo.listTasks(a)).length).toBe(0);
         expect((await repo.listOffers(a)).length).toBe(0);
         expect((await repo.listWatches(a)).length).toBe(0);
+        expect((await repo.listOutcomeFeedback(a)).length).toBe(0);
         expect((await repo.getActiveCampaign(b))?.id).toBe(`${b}-camp`);
       });
     });

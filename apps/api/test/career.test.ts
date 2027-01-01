@@ -230,6 +230,37 @@ describe('career campaign foundation', () => {
     expect(d.sampleNote).toContain('Small sample');
   });
 
+  it('JH-14/JH-T39: records a labelled outcome and surfaces it without inventing a cause', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    const link = (await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201)).body;
+
+    // An explicit employer outcome is quoted as the employer's words.
+    await t.api.post(`/career/applications/${link.id}/outcome-feedback`).send({ disposition: 'rejected', provenance: 'explicit_feedback', feedbackText: 'Looking for more direct ward experience.' }).expect(201);
+    // A candidate observation is framed as the candidate's own read.
+    await t.api.post(`/career/applications/${link.id}/outcome-feedback`).send({ disposition: 'no_response', provenance: 'candidate_observation', feedbackText: 'No reply after two weeks.' }).expect(201);
+
+    const summary = (await t.api.get('/career/outcome-feedback').expect(200)).body as { total: number; byProvenance: Record<string, number>; lines: { display: string; provenance: string }[] };
+    expect(summary.total).toBe(2);
+    expect(summary.byProvenance.explicit_feedback).toBe(1);
+    const explicit = summary.lines.find((l) => l.provenance === 'explicit_feedback');
+    expect(explicit?.display).toContain('The employer said');
+    const observation = summary.lines.find((l) => l.provenance === 'candidate_observation');
+    expect(observation?.display).toContain('your observation');
+    expect(observation?.display.toLowerCase()).not.toContain('reject');
+
+    // The diagnosis carries the labelled feedback alongside the funnel.
+    const d = (await t.api.get('/career/diagnostics').expect(200)).body as { feedback: { total: number } };
+    expect(d.feedback.total).toBe(2);
+
+    // A non-existent application link is a 404, not a leak.
+    await t.api.post('/career/applications/nope/outcome-feedback').send({ disposition: 'rejected' }).expect(404);
+  });
+
   it('JH-13: the interview room assembles a prep pack from the linked vacancy and confirmed evidence', async () => {
     await appWithCareer();
     await t.api.post('/jobs/refresh').expect(200);
@@ -243,5 +274,29 @@ describe('career campaign foundation', () => {
     expect(room.prep.predictedThemes.every((tm: { label: string }) => tm.label === 'prediction')).toBe(true);
     expect(room.prep.starBank.length).toBe(1);
     expect(room.prep.questionsForEmployer.length).toBe(3);
+  });
+
+  it('JH-09/JH-T27: produces a downloadable application pack with selectable text, a safe name and a hash', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201);
+
+    const pack = (await t.api.get(`/career/opportunities/${opp.id}/pack`).expect(200)).body as { fileName: string; contentHash: string; text: string; assets: { name: string; contentType: string; base64: string }[] };
+    expect(pack.fileName).toMatch(/^opennjob-application-[a-z0-9-]+\.txt$/);
+    expect(pack.contentHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(pack.text).toContain('OPENNJOB APPLICATION PACK');
+    expect(pack.text).toContain('DECLARATIONS ONLY YOU ANSWER');
+    // The CV PDF is always attached; it is a real PDF.
+    const cv = pack.assets.find((a) => a.name.endsWith('-cv.pdf'));
+    expect(cv?.contentType).toBe('application/pdf');
+    expect(Buffer.from(cv?.base64 ?? '', 'base64').subarray(0, 5).toString('latin1')).toBe('%PDF-');
+
+    // The pack is the same for identical inputs (deterministic hash).
+    const again = (await t.api.get(`/career/opportunities/${opp.id}/pack`).expect(200)).body as { contentHash: string };
+    expect(again.contentHash).toBe(pack.contentHash);
   });
 });
