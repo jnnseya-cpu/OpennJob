@@ -15,7 +15,17 @@ export const DEMO_ACCOUNT = {
   subject: 'acct_demo_candidate',
   emailVerified: true,
 };
+/** A seeded operations_lead staff account for the staff console (drives the publish pipeline).
+ *  Staff still complete TOTP MFA each session (the security model is not bypassed). */
+export const DEMO_STAFF_ACCOUNT = {
+  email: 'demo-ops@example.org',
+  secret: 'jnn-sandbox-ops',
+  subject: 'acct_demo_ops',
+  emailVerified: true,
+};
 export const DEMO_TENANT_ID = 'ten_demo';
+export const DEMO_STAFF_MEMBERSHIP_ID = 'mem_demo_ops';
+export const DEMO_CLIENT_ID = 'client_demo';
 
 const CENTRES: Record<string, { lat: number; lon: number }> = {
   'GB-leeds': { lat: 53.8008, lon: -1.5491 },
@@ -86,5 +96,55 @@ export async function seedDemo(deps: JnnDeps): Promise<void> {
     }),
   ];
   for (const row of rows) await deps.repo.createPublicJobProjection(row);
-  deps.logger.info({ msg: 'demo seeded', tenant: DEMO_TENANT_ID, projections: rows.length, signIn: DEMO_ACCOUNT.email });
+
+  // Staff side: an active operations_lead membership (MFA still enrolled/verified per session),
+  // plus a verified client with an approved mandate and OK credit, so the staff console can drive a
+  // requisition all the way to a published job.
+  await deps.repo.createMembership({
+    id: DEMO_STAFF_MEMBERSHIP_ID,
+    product: 'JNN_R',
+    tenantId: DEMO_TENANT_ID,
+    subject: DEMO_STAFF_ACCOUNT.subject,
+    role: 'operations_lead',
+    status: 'active',
+    termsVersion: deps.config.termsVersion,
+    noticeVersion: deps.config.noticeVersion,
+    mfaRequired: true,
+    mfaSecret: null,
+    invitationId: null,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  });
+  await deps.repo.createClient({
+    id: DEMO_CLIENT_ID,
+    product: 'JNN_R',
+    tenantId: DEMO_TENANT_ID,
+    legalName: 'Northwind Facilities (fictional)',
+    prospectId: null,
+    creditStatus: 'ok',
+    contractStatus: 'signed',
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  });
+  await deps.repo.createMandate({
+    id: 'mandate_demo',
+    product: 'JNN_R',
+    tenantId: DEMO_TENANT_ID,
+    clientId: DEMO_CLIENT_ID,
+    scope: 'Facilities and energy roles, West Yorkshire',
+    status: 'approved',
+    approvedBy: DEMO_STAFF_MEMBERSHIP_ID,
+    createdAt: now,
+    updatedAt: now,
+    version: 1,
+  });
+  deps.logger.info({
+    msg: 'demo seeded',
+    tenant: DEMO_TENANT_ID,
+    projections: rows.length,
+    candidateSignIn: DEMO_ACCOUNT.email,
+    staffSignIn: DEMO_STAFF_ACCOUNT.email,
+  });
 }
