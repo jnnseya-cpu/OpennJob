@@ -132,5 +132,41 @@ input:focus-visible, select:focus-visible, button:focus-visible, .check input:fo
 .error { border-color: #b4452f; color: #b4452f; }
 body[data-theme="dark"] .error { color: #f1917c; border-color: #6e3328; }
 
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.header-actions .ghost-btn { text-decoration: none; display: inline-flex; align-items: center; }
+
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-head h3 { margin: 0 0 4px; }
+.save-btn {
+  font: inherit; font-weight: 600; font-size: 0.82rem; cursor: pointer; white-space: nowrap;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 12px;
+}
+.save-btn:hover { filter: brightness(1.03); }
+.save-btn:disabled { cursor: default; opacity: 0.8; }
+
+/* Account page */
+.account { margin-top: 20px; margin-bottom: 40px; max-width: 760px; }
+.panel {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 22px; box-shadow: var(--shadow);
+}
+.panel h2 { margin-top: 0; }
+.signin-form { max-width: 420px; }
+.account-head { display: flex; align-items: center; justify-content: space-between; }
+.block { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); }
+.block h3 { margin: 0 0 12px; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px;
+}
+.row-main { color: var(--ink); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.ghost-btn.small { padding: 5px 12px; font-size: 0.82rem; }
+.alert-form { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); align-items: end; margin-bottom: 16px; }
+.alert-form .actions { grid-column: 1 / -1; }
+.alert-form .field { margin-bottom: 0; }
+@media (max-width: 620px) { .alert-form { grid-template-columns: 1fr; } }
+
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); }
 .site-footer p { color: var(--ink-muted); font-size: 0.85rem; padding: 16px 0; margin: 0; }

@@ -4,6 +4,7 @@
   "private": true,
   "description": "JNN Workforce Solutions candidate job-search web UI (static, public v2 discovery API).",
   "scripts": {
-    "serve": "node test/e2e/seed-server.mjs"
+    "serve": "node test/e2e/seed-server.mjs",
+    "serve:account": "node test/e2e/account-server.mjs"
   }
 }

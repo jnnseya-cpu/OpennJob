@@ -4,11 +4,19 @@ A small, static candidate-facing web UI for JNN Workforce Solutions: faceted job
 over the **public v2 discovery API** (`/public/v2/jobs/search`, `/public/v2/job-facets`),
 which need no account. Searching is free for work seekers; JNN never charges a candidate.
 
-It is deliberately framework-free — `public/index.html`, `public/styles.css`,
-`public/app.js` — so it can be served from any static host, or from the same origin as the
-JNN-R API behind a reverse proxy. There is no build step.
+It is deliberately framework-free — `public/index.html` (search), `public/account.html`
+(the signed-in candidate area), shared `public/lib.js`, `public/app.js`, `public/account.js`
+and `public/styles.css` — so it can be served from any static host, or from the same origin
+as the JNN-R API behind a reverse proxy. There is no build step.
+
+**Serve it as a static site, not behind the API's CSP.** The JNN-R API sets a strict
+JSON-API `Content-Security-Policy` (`default-src 'none'`). Serve these files from a static
+host or a reverse proxy (e.g. Caddy/Nginx) that applies its own policy — not by handing them
+straight through the API process, whose CSP would block the page's own stylesheet and scripts.
 
 ## What it does
+
+### Public search (no account)
 
 - Filters roles by **work arrangement** (on-site / hybrid / remote), **contract**
   (permanent / temporary / fixed-term / temp-to-perm), **sector**, **coarse location +
@@ -20,6 +28,18 @@ JNN-R API behind a reverse proxy. There is no build step.
   the API and the UI surfaces that, rather than showing a silent match.
 - Light and dark themes (the choice is the only thing kept in `localStorage`); nothing
   personal is sent or stored. All page-derived text is written with `textContent`.
+
+### Signed-in candidate area (`account.html`)
+
+- **Sandbox sign-in** (R31–R32): authenticate a shared account, then bind a candidate
+  membership in the chosen tenant. The password is sent once and never stored; only a session
+  token is kept in `sessionStorage` (it goes when the tab closes). There is no billing anywhere
+  in this flow — JNN never charges a candidate.
+- **Saved jobs** — save from a search card, list and remove.
+- **Saved searches** — save the current filters (coarse location only; a full postcode is
+  refused by the API), list them.
+- **Job alerts** — create an alert on a saved search (e-mail or SMS; instant / daily / weekly /
+  paused), list them, and **unsubscribe** with the one-use public token.
 
 ## Configuration
 
@@ -46,10 +66,15 @@ npm run serve -w @jnn/web         # http://127.0.0.1:4311
 
 ## Tests
 
-`apps/jnn-web/test/e2e/search.spec.ts` drives the built UI against that same seeded engine
-with Playwright (`npm run test:e2e` builds everything first). It covers the initial board,
-live facet counts, contract + radius filtering with distance, remote-by-territory, and the
-undisclosed-pay refusal.
+Two Playwright suites drive the built UI (`npm run test:e2e` builds everything first):
+
+- `search.spec.ts` against the public seed server (`seed-server.mjs`) — initial board, live
+  facet counts, contract + radius filtering with distance, remote-by-territory, and the
+  undisclosed-pay refusal.
+- `account.spec.ts` against the **real built Nest app** (`account-server.mjs`, served
+  same-origin) — sign in, save a job from search and see it on the account page, save a search,
+  create an alert and unsubscribe, and a refused sign-in. `npm run serve:account -w @jnn/web`
+  boots that same server for a manual look.
 
 This is a tested build, not a launched service. It has never run against a real employer or
 candidate.

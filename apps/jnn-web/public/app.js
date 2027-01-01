@@ -1,54 +1,15 @@
 /*
  * Candidate job search for JNN Workforce Solutions.
  *
- * Talks ONLY to the public v2 discovery endpoints, which need no account:
+ * Talks to the public v2 discovery endpoints (no account needed):
  *   POST <base>/public/v2/jobs/search   -> { jobs: PublicJobCard[], total }
  *   POST <base>/public/v2/job-facets    -> { workArrangement, contractType, sector }
- *
- * The API base comes from ./jnn-config.json ({ "apiBase": "" } = same origin), else same origin.
- * Nothing personal is sent or stored; only the chosen theme is kept in localStorage.
- * All page-derived text is written with textContent, never innerHTML.
+ * When the visitor is signed in (see account.html), each card also offers "Save", and the current
+ * filters can be saved as a search. Shared helpers live in lib.js (window.JNN).
  */
 'use strict';
 
-const THEME_KEY = 'jnn.theme';
-
-let apiBase = '';
-
-async function resolveBase() {
-  try {
-    const res = await fetch('./jnn-config.json', { cache: 'no-store' });
-    if (res.ok) {
-      const cfg = await res.json();
-      if (cfg && typeof cfg.apiBase === 'string') return cfg.apiBase.replace(/\/$/, '');
-    }
-  } catch (_e) {
-    /* fall through to same origin */
-  }
-  return '';
-}
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function pounds(minor) {
-  return (minor / 100).toLocaleString('en-GB', { maximumFractionDigits: 0 });
-}
-
-const UNIT_WORD = { ANNUAL: 'a year', HOUR: 'an hour', DAY: 'a day', WEEK: 'a week' };
-const MODE_WORD = { ONSITE: 'On-site', HYBRID: 'Hybrid', REMOTE: 'Remote' };
-const CONTRACT_WORD = { PERMANENT: 'Permanent', TEMPORARY: 'Temporary', FIXED_TERM: 'Fixed-term', TEMP_TO_PERM: 'Temp-to-perm' };
-
-function payLine(pay) {
-  if (!pay) return null;
-  const unit = UNIT_WORD[pay.unit] || '';
-  if (pay.minMinor === pay.maxMinor) return `£${pounds(pay.minMinor)} ${unit}`;
-  return `£${pounds(pay.minMinor)}–£${pounds(pay.maxMinor)} ${unit}`;
-}
+const J = window.JNN;
 
 // Build the query object from the form, omitting empty groups (the API is strict about unknown/empty).
 function readQuery(form) {
@@ -97,53 +58,60 @@ function readQuery(form) {
   return q;
 }
 
-async function post(path, body) {
-  const res = await fetch(`${apiBase}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json;
-  try { json = text ? JSON.parse(text) : {}; } catch (_e) { json = {}; }
-  if (!res.ok) {
-    const msg = json && typeof json.message === 'string' ? json.message : `Search failed (${res.status}).`;
-    throw new Error(msg);
-  }
-  return json;
-}
+let lastQuery = {};
 
 function renderCards(jobs) {
   const list = document.getElementById('results-list');
   list.replaceChildren();
+  const signedIn = J.isSignedIn();
   for (const job of jobs) {
-    const li = el('li', 'card');
-    li.appendChild(el('h3', null, job.roleTitle));
+    const li = J.el('li', 'card');
 
-    const tags = el('div', 'tags');
-    const modeTag = el('span', `tag mode-${job.workArrangement}`, MODE_WORD[job.workArrangement] || job.workArrangement);
-    tags.appendChild(modeTag);
-    tags.appendChild(el('span', 'tag', CONTRACT_WORD[job.contractType] || job.contractType));
-    if (job.sector) tags.appendChild(el('span', 'tag', job.sector));
+    const head = J.el('div', 'card-head');
+    head.appendChild(J.el('h3', null, job.roleTitle));
+    if (signedIn) {
+      const save = J.el('button', 'save-btn', 'Save');
+      save.type = 'button';
+      save.setAttribute('data-job', job.jobId);
+      save.addEventListener('click', () => saveJob(job.jobId, save));
+      head.appendChild(save);
+    }
+    li.appendChild(head);
+
+    const tags = J.el('div', 'tags');
+    tags.appendChild(J.el('span', `tag mode-${job.workArrangement}`, J.MODE_WORD[job.workArrangement] || job.workArrangement));
+    tags.appendChild(J.el('span', 'tag', J.CONTRACT_WORD[job.contractType] || job.contractType));
+    if (job.sector) tags.appendChild(J.el('span', 'tag', job.sector));
     li.appendChild(tags);
 
-    if (job.summary) li.appendChild(el('p', 'summary', job.summary));
+    if (job.summary) li.appendChild(J.el('p', 'summary', job.summary));
 
-    const pl = payLine(job.pay);
-    if (pl) li.appendChild(el('p', 'pay', pl));
+    const pl = J.payLine(job.pay);
+    if (pl) li.appendChild(J.el('p', 'pay', pl));
 
-    const meta = el('div', 'meta');
+    const meta = J.el('div', 'meta');
     if (job.workArrangement === 'REMOTE') {
-      meta.appendChild(el('span', null, `Remote · ${job.remoteTerritory}`));
+      meta.appendChild(J.el('span', null, `Remote · ${job.remoteTerritory}`));
     } else if (job.publicArea) {
-      meta.appendChild(el('span', null, `Area: ${job.publicArea}`));
+      meta.appendChild(J.el('span', null, `Area: ${job.publicArea}`));
     }
     if (typeof job.distanceMiles === 'number') {
-      meta.appendChild(el('span', null, `About ${job.distanceMiles.toFixed(1)} miles away`));
+      meta.appendChild(J.el('span', null, `About ${job.distanceMiles.toFixed(1)} miles away`));
     }
     li.appendChild(meta);
 
     list.appendChild(li);
+  }
+}
+
+async function saveJob(jobId, btn) {
+  btn.disabled = true;
+  try {
+    await J.api('/api/v1/my/saved-jobs', { body: { jobId }, auth: true });
+    btn.textContent = 'Saved';
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = 'Try again';
   }
 }
 
@@ -168,10 +136,11 @@ async function runSearch(form) {
   errorEl.hidden = true;
   results.setAttribute('aria-busy', 'true');
   const query = readQuery(form);
+  lastQuery = query;
   try {
     const [search, facets] = await Promise.all([
-      post('/public/v2/jobs/search', query),
-      post('/public/v2/job-facets', query).catch(() => null),
+      J.api('/public/v2/jobs/search', { body: query }),
+      J.api('/public/v2/job-facets', { body: query }).catch(() => null),
     ]);
     const jobs = search.jobs || [];
     countEl.textContent = jobs.length === 1 ? '1 role found' : `${jobs.length} roles found`;
@@ -189,9 +158,22 @@ async function runSearch(form) {
   }
 }
 
+async function saveSearch(btn) {
+  const note = document.getElementById('save-search-note');
+  btn.disabled = true;
+  try {
+    const saved = await J.api('/api/v1/my/saved-searches', { body: lastQuery, auth: true });
+    note.textContent = 'Saved. Manage it and set an alert on your account page.';
+  } catch (e) {
+    note.textContent = e.message || 'Could not save this search.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function initTheme() {
   const toggle = document.getElementById('theme-toggle');
-  const saved = localStorage.getItem(THEME_KEY);
+  const saved = localStorage.getItem('jnn.theme');
   if (saved === 'dark' || saved === 'light') document.body.setAttribute('data-theme', saved);
   const sync = () => {
     const dark = document.body.getAttribute('data-theme') === 'dark';
@@ -199,18 +181,27 @@ function initTheme() {
     toggle.setAttribute('aria-pressed', String(dark));
   };
   toggle.addEventListener('click', () => {
-    const dark = document.body.getAttribute('data-theme') === 'dark';
-    const next = dark ? 'light' : 'dark';
+    const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.body.setAttribute('data-theme', next);
-    localStorage.setItem(THEME_KEY, next);
+    localStorage.setItem('jnn.theme', next);
     sync();
   });
   sync();
 }
 
-async function main() {
+function initAccountLink() {
+  const link = document.getElementById('account-link');
+  if (link) link.textContent = J.isSignedIn() ? 'My account' : 'Sign in';
+  const saveSearchBtn = document.getElementById('save-search-btn');
+  if (saveSearchBtn) {
+    saveSearchBtn.hidden = !J.isSignedIn();
+    saveSearchBtn.addEventListener('click', () => saveSearch(saveSearchBtn));
+  }
+}
+
+function main() {
   initTheme();
-  apiBase = await resolveBase();
+  initAccountLink();
   const form = document.getElementById('filters');
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -219,8 +210,7 @@ async function main() {
   form.addEventListener('reset', () => {
     setTimeout(() => runSearch(form), 0);
   });
-  // An initial, unfiltered search so a visitor sees the live board at once.
-  runSearch(form);
+  runSearch(form); // show the live board at once
 }
 
 main();

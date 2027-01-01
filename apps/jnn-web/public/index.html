@@ -16,7 +16,10 @@
         <span class="brand-mark" aria-hidden="true">JNN</span>
         <span class="brand-name">Workforce Solutions — find a job</span>
       </div>
-      <button id="theme-toggle" class="ghost-btn" type="button" aria-pressed="false">Dark mode</button>
+      <div class="header-actions">
+        <a id="account-link" class="ghost-btn" href="./account.html">Sign in</a>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-pressed="false">Dark mode</button>
+      </div>
     </div>
   </header>
 
@@ -119,7 +122,9 @@
     <section id="results" class="results" aria-live="polite" aria-busy="false">
       <div class="results-head">
         <h2 id="results-count">Search to see roles</h2>
+        <button id="save-search-btn" class="ghost-btn" type="button" hidden>Save this search</button>
       </div>
+      <p id="save-search-note" class="hint" role="status"></p>
       <ul id="results-list" class="cards"></ul>
       <p id="results-empty" class="empty" hidden>No roles match those filters yet. Try widening the radius or clearing a filter.</p>
       <p id="results-error" class="error" hidden role="alert"></p>
@@ -132,6 +137,7 @@
     </div>
   </footer>
 
+  <script src="./lib.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

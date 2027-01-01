@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My account — JNN Workforce Solutions</title>
+  <meta name="description" content="Sign in to manage saved jobs, saved searches and job alerts. Free for work seekers." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">JNN</span>
+        <span class="brand-name">Workforce Solutions — my account</span>
+      </div>
+      <div class="header-actions">
+        <a class="ghost-btn" href="./index.html">Find a job</a>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-pressed="false">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <p class="wrap free-note" role="note">
+    Free for work seekers. JNN never charges a candidate. This is a sandbox build for testing — accounts and data are fictional.
+  </p>
+
+  <main id="main" class="wrap account">
+    <!-- Signed-out: sign-in form -->
+    <section id="signin-panel" class="panel">
+      <h2>Sign in</h2>
+      <p class="hint">Use a sandbox account. Your password is sent once to sign in and is never stored; only a session token is kept until the tab closes.</p>
+      <form id="signin-form" class="signin-form">
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" name="email" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="secret">Password</label>
+          <input type="password" id="secret" name="secret" autocomplete="current-password" required />
+        </div>
+        <div class="field">
+          <label for="tenantId">Employer/tenant id</label>
+          <input type="text" id="tenantId" name="tenantId" required />
+          <p class="hint">The workspace you are applying within (your recruiter gives you this).</p>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary-btn">Sign in</button>
+        </div>
+        <p id="signin-error" class="error" hidden role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Signed-in: candidate area -->
+    <section id="account-panel" class="panel" hidden>
+      <div class="account-head">
+        <h2>Your saved items</h2>
+        <button id="signout-btn" class="ghost-btn" type="button">Sign out</button>
+      </div>
+
+      <section aria-labelledby="saved-jobs-h" class="block">
+        <h3 id="saved-jobs-h">Saved jobs</h3>
+        <ul id="saved-jobs" class="rows"></ul>
+        <p id="saved-jobs-empty" class="hint" hidden>No saved jobs yet. Save one from the job search.</p>
+      </section>
+
+      <section aria-labelledby="saved-searches-h" class="block">
+        <h3 id="saved-searches-h">Saved searches</h3>
+        <ul id="saved-searches" class="rows"></ul>
+        <p id="saved-searches-empty" class="hint" hidden>No saved searches yet. Save one from the job search.</p>
+      </section>
+
+      <section aria-labelledby="alerts-h" class="block">
+        <h3 id="alerts-h">Job alerts</h3>
+        <form id="alert-form" class="alert-form">
+          <div class="field">
+            <label for="alert-search">Saved search</label>
+            <select id="alert-search" name="savedSearchId" required></select>
+          </div>
+          <div class="field">
+            <label for="alert-channel">Channel</label>
+            <select id="alert-channel" name="channel">
+              <option value="EMAIL">E-mail</option>
+              <option value="SMS">SMS</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="alert-frequency">How often</label>
+            <select id="alert-frequency" name="frequency">
+              <option value="INSTANT">As roles appear</option>
+              <option value="DAILY" selected>Daily</option>
+              <option value="WEEKLY">Weekly</option>
+              <option value="PAUSED">Paused</option>
+            </select>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary-btn">Create alert</button>
+          </div>
+          <p id="alert-note" class="hint" role="status"></p>
+        </form>
+        <ul id="alerts" class="rows"></ul>
+        <p id="alerts-empty" class="hint" hidden>No alerts yet.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Plain listings only. This is a tested build, not a launched service.</p>
+    </div>
+  </footer>
+
+  <script src="./lib.js"></script>
+  <script src="./account.js"></script>
+</body>
+</html>
