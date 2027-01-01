@@ -33,6 +33,11 @@
 		reverse_proxy opennjob-api:8080
 	}
 
+	# JNN-R (a separate, sandbox product) API, for the static candidate site under /jobs.
+	handle_path /jnn-api/* {
+		reverse_proxy jnn-api:8080
+	}
+
 	handle {
 		@immutable path /_next/static/*
 		header @immutable Cache-Control "public, max-age=31536000, immutable"

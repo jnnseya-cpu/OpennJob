@@ -114,6 +114,32 @@ services:
         condition: service_completed_successfully
     stop_grace_period: 15s
 
+  jnn-api:
+    # JNN Workforce Solutions (JNN-R): a SEPARATE product on the same machine, served at /jobs via
+    # the web container. Sandbox realm only (JNN_R_REALM=live is refused at start-up), in-memory
+    # (no Postgres; a restart clears it), fictional demo data. See deploy/jnn-r.md. It is independent
+    # of the OpennJob API and database, and the OpennJob site does not depend on it.
+    build:
+      context: .
+      dockerfile: deploy/jnn.Dockerfile
+    restart: unless-stopped
+    networks:
+      default:
+        aliases: [jnn-api]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8080
+      JNN_R_ENABLED: "true"
+      JNN_R_REALM: sandbox
+      # Seed fictional roles and a demo candidate so /jobs is testable the moment it deploys.
+      JNN_R_DEMO: "true"
+      # Same hop count as the OpennJob API sees (Caddy, plus any web server in front of it).
+      JNN_R_TRUST_PROXY: ${OPENNJOB_TRUST_PROXY:-1}
+    expose:
+      - "8080"
+    stop_grace_period: 15s
+
   web:
     build:
       context: .

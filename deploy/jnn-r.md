@@ -1,87 +1,83 @@
-# Deploying JNN-R (JNN Workforce Solutions) as a sandbox demo
+# JNN-R (JNN Workforce Solutions) on the production server
 
-JNN-R is a **separate product** that lives in this repository alongside OpennJob. It is not part
-of the OpennJob site that `opennjob.com` serves today. This page explains how to run it as a
-**sandbox demo** you can test, without touching the live OpennJob deployment.
+JNN-R is a **separate product** that lives in this repository alongside OpennJob. It is now part
+of the production stack (`docker-compose.prod.yml`): one deploy serves it at **`/jobs`** on the same
+site that runs OpennJob, and your auto-update picks it up like any other change.
 
 ## What this is — and what it is not
 
 - **Sandbox realm only.** JNN-R ships flagged off and refuses to start in a live realm
   (`JNN_R_REALM=live`) because there is no verified shared identity issuer, comms provider or
   submission route yet. Every token and page is labelled "Sandbox — not a live product".
-- **In-memory.** The demo does not use Postgres. Data lives in memory and a restart clears it.
-  The demo seed re-creates fictional roles and a demo candidate on every start.
-- **Fictional data only.** Roles, the employer and the candidate account are made up
-  (`example.org`). No real employer, candidate, CV or provider is involved.
+- **In-memory.** It does not use Postgres. Data lives in memory and a restart clears it; the demo
+  seed re-creates fictional roles and a demo candidate on every start.
+- **Fictional data only** (`example.org`). No real employer, candidate, CV or provider is involved.
 - It is a **tested build, not a launched service.** Do not advertise real vacancies through it or
-  invite real candidates until the items in `GO-LIVE.md` and the live-realm work are done.
+  invite real candidates until the live-realm work below is done.
+- **It cannot affect the OpennJob site's data or uptime.** `jnn-api` is an independent container with
+  no database; the OpennJob API, database and web app do not depend on it. If `jnn-api` is down, the
+  OpennJob site is unaffected and `/jobs` simply returns an error until it is back.
 
-## Run it (opt-in, isolated from the live site)
+## How it is wired
 
-This stack is deliberately separate from `docker-compose.prod.yml`, so a problem here can never
-affect the running OpennJob site.
+- `jnn-api` — a service in `docker-compose.prod.yml` built from `deploy/jnn.Dockerfile`
+  (`JNN_R_ENABLED=true`, `JNN_R_REALM=sandbox`, `JNN_R_DEMO=true`). Internal only, network alias
+  `jnn-api`.
+- The **web container** (`deploy/web.Dockerfile`) now also copies the static candidate UI
+  (`apps/jnn-web/public`) to `/srv/jobs` and writes its `jnn-config.json` with `apiBase=/jnn-api`.
+- **Caddy** (`deploy/Caddyfile`) serves `/jobs` from those static files and proxies `/jnn-api/*` to
+  the `jnn-api` container — same origin, so no CORS and no extra DNS/subdomain.
+
+So after deploy:
+
+- `https://<your-domain>/` — the OpennJob site (unchanged).
+- `https://<your-domain>/jobs` — the JNN-R candidate site (public search + sign-in).
+
+## Deploy
+
+Nothing extra to run: merge to the branch your server tracks and auto-update applies it (it rebuilds
+all services, checks the OpennJob health endpoint, and rolls the whole deploy back if that fails).
+To apply by hand:
 
 ```bash
-# from the repository root, on the server (which has Docker)
-docker compose -f deploy/docker-compose.jnn.yml up -d --build
+cd /opt/opennjob && git pull
+./oj up -d --build --remove-orphans      # ./oj is your wrapper around docker compose + .env.production
 ```
 
-That starts two containers:
-
-- `jnn-api` — the JNN-R API (sandbox, demo seed on), internal only.
-- `jnn-web` — Caddy serving the candidate UI and proxying `/jnn-api/*` to `jnn-api`, on
-  `127.0.0.1:${JNN_WEB_PORT:-8095}` (override `JNN_WEB_PORT` / `JNN_WEB_BIND` if you like).
-
-### Put it on a host/subdomain
-
-Your server already runs a web server that holds ports 80/443 and the certificates. Point a host
-or subdomain for JNN-R (for example `jobs.example.com`) at `127.0.0.1:8095`. With nginx:
-
-```nginx
-server {
-  server_name jobs.example.com;            # add TLS as you do for your other sites
-  location / { proxy_pass http://127.0.0.1:8095; proxy_set_header Host $host;
-               proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-               proxy_set_header X-Forwarded-Proto $scheme; }
-}
-```
-
-(or a Caddy `reverse_proxy 127.0.0.1:8095`). The UI calls the API at `/jnn-api/...` on the same
-origin, so no CORS is needed. `JNN_R_TRUST_PROXY` defaults to 2 (your web server + this stack's
-Caddy) so the API rate limit still sees the real client.
+> First deploy: because the JNN-R images were **not built in CI** (see the note at the end), watch
+> the first build. If `jnn-api` fails to build, auto-update treats the whole update as failed and
+> rolls back to the previous commit — the OpennJob site keeps running, but updates stay blocked until
+> it builds. Check `./oj logs jnn-api` shows `"msg":"started"` and `"msg":"demo seeded"`.
 
 ## Try it
 
-- **Public search** (no account): open the site — the faceted job search shows five fictional
-  roles (energy, health, finance, technology, logistics) across on-site/hybrid/remote. Filter by
-  work arrangement, contract, sector, a coarse area + radius (e.g. `GB-leeds`, 30 miles) and a pay
-  band. Undisclosed pay is never shown as a match.
-- **Candidate account**: "Sign in" →
+- **Public search** (no account): open `/jobs` — the faceted search shows five fictional roles
+  (energy, health, finance, technology, logistics). Filter by work arrangement, contract, sector, a
+  coarse area + radius (e.g. `GB-leeds`, 30 miles) and a pay band.
+- **Candidate account**: `/jobs/account.html` →
   - e-mail `demo-candidate@example.org`
   - password `jnn-sandbox-demo`
   - employer/tenant id `ten_demo`
 
-  Then save a job from a search card, save a search, create an e-mail/SMS alert on it, and
-  unsubscribe. (Alerts are not actually sent — comms are NOT-CONNECTED in the sandbox.)
+  Then save a job from a search card, save a search, create an alert, and unsubscribe. (Alerts are
+  not actually sent — comms are NOT-CONNECTED in the sandbox.)
 
 ## What is NOT wired (by design) and what each needs
 
 | Area | Status | To make real |
 |---|---|---|
-| Identity / sign-in | Sandbox seeded account | A verified shared identity issuer + `JNN_R_REALM=live` support (currently refused at start-up) |
+| Identity / sign-in | Sandbox seeded account | A verified shared identity issuer + live-realm support (currently refused at start-up) |
 | Persistence | In-memory, resets on restart | A Postgres repository + migrations for JNN-R |
 | Job data | Demo seed | The staff flow (requisition → approvals → work arrangement → pay publication → publish) |
 | Alerts / e-mail / SMS | NOT-CONNECTED | A comms provider wired to the JNN-R comms port |
 | Employer submission | Manual handoff only | A certified, supervised submission route |
 
-## Updating / stopping
+## Turning it off
 
-```bash
-docker compose -f deploy/docker-compose.jnn.yml up -d --build   # pull changes, rebuild, restart
-docker compose -f deploy/docker-compose.jnn.yml down            # stop and remove
-```
+Remove the `jnn-api` service from `docker-compose.prod.yml` and the `/jnn-api` block + the
+`/srv/jobs` copy from the web image, then redeploy; or leave it — it serves only the fictional
+sandbox and touches nothing else.
 
-> Note: the Docker images in this folder were authored but **not built in CI or in the
-> development sandbox** (no Docker daemon there). Build them once on the server and check
-> `docker compose -f deploy/docker-compose.jnn.yml logs jnn-api` shows `"msg":"started"` and
-> `"msg":"demo seeded"`.
+> Note: the JNN-R images were authored but **not built in CI or in the development sandbox** (no
+> Docker daemon there). `docker-compose.prod.yml` validates with `docker compose config`, and the
+> built `jnn-api` entry was run directly with the demo env (health, search and sign-in verified).

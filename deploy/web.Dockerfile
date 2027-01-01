@@ -18,7 +18,11 @@ RUN npm run build -w @opennjob/web
 
 FROM caddy:2-alpine
 COPY --from=build /app/apps/web/out /srv
+# The JNN-R candidate site (static) under /jobs on the same origin; Caddy proxies /jnn-api to the
+# JNN-R API (the jnn-api service). JNN-R is a SEPARATE, sandbox product — see deploy/jnn-r.md.
+COPY apps/jnn-web/public /srv/jobs
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
-# Where the browser finds the API. Same origin by default (Caddy proxies /api to the API).
+# Where the browser finds each API. Same origin by default (Caddy proxies /api and /jnn-api).
 ENV OPENNJOB_PUBLIC_API_BASE=/api
-CMD ["sh", "-c", "printf '{\"apiBase\":\"%s\"}' \"$OPENNJOB_PUBLIC_API_BASE\" > /srv/opennjob-config.json && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+ENV JNN_WEB_API_BASE=/jnn-api
+CMD ["sh", "-c", "printf '{\"apiBase\":\"%s\"}' \"$OPENNJOB_PUBLIC_API_BASE\" > /srv/opennjob-config.json && printf '{\"apiBase\":\"%s\"}' \"$JNN_WEB_API_BASE\" > /srv/jobs/jnn-config.json && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
