@@ -62,3 +62,25 @@ export {
   isTemporarySupplyRoute, chargesExternalFee, canPermanentTransition, assertPermanentTransition, isPermanentTerminal,
 } from './routes';
 export type { RequisitionRoute, PermanentStage, PermanentTransitionContext } from './routes';
+
+export {
+  WORK_ARRANGEMENTS, SEARCH_CONTRACT_TYPES, PAY_UNITS, PAY_BASES, RADIUS_MILES, SEARCH_SORTS,
+  matchesJob, searchJobs, validateJobSearchQueryV7,
+} from './job-search';
+export type { WorkArrangement, SearchContractType, PayUnit, PayBasis, PayBand, PayFilter, JobSearchQuery, PublicJobRow, MatchContext } from './job-search';
+
+export {
+  BASE_PURPOSES, ATTENDANCE_CADENCES, LOCAL_POLICY_STATES, WORK_ARRANGEMENT_STATUSES, validateWorkArrangementStatus,
+} from './work-arrangement';
+export type { BasePurpose, AttendanceCadence, LocalPolicyState, WorkArrangementStatusState, WorkArrangementStatus } from './work-arrangement';
+
+export {
+  PAY_ROUTES, WORKER_BASES, PAY_FREQUENCIES, BENEFIT_BASES, BENEFIT_KINDS, validatePayPublication,
+} from './pay-publication';
+export type { PayRoute, WorkerGross, AssignmentFunding, PublishedBenefit, PayPublication } from './pay-publication';
+
+export {
+  minRateMinor, clearsMarginFloor, fundingGapMinor, validateCommercialGate,
+  GATE_SCOPES, GATE_STATES, GATE_REASON_CODES,
+} from './pricing';
+export type { CashScenario, CommercialGateStatus, GateScope, GateState, GateReasonCode } from './pricing';
