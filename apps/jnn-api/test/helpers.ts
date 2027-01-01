@@ -30,6 +30,42 @@ export interface TestContext {
   close: () => Promise<void>;
 }
 
+import request from 'supertest';
+import { totpCodeAt } from '../src/totp';
+import type { JnnRole } from '../src/rbac';
+
+/** Sign in a seeded shared account; returns the subject-session bearer token. */
+export async function signInToken(ctx: TestContext, email: string, secret: string): Promise<string> {
+  const res = await request(ctx.app.getHttpServer()).post('/auth/sandbox/sign-in').send({ email, secret });
+  if (res.status !== 201) throw new Error(`sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.token as string;
+}
+
+/** Sign in and provision a candidate membership in a tenant; returns a usable bearer. */
+export async function candidateToken(ctx: TestContext, account: SeedAccount, tenantId: string): Promise<string> {
+  const token = await signInToken(ctx, account.email, account.secret);
+  const res = await request(ctx.app.getHttpServer())
+    .post('/api/v1/identity/membership')
+    .set('Authorization', `Bearer ${token}`)
+    .send({ tenantId, acceptTerms: true });
+  if (res.status !== 201) throw new Error(`provision failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return token;
+}
+
+/** Create a staff membership via invitation + MFA; returns a bearer cleared for protected routes. */
+export async function staffToken(ctx: TestContext, account: SeedAccount, tenantId: string, role: JnnRole): Promise<string> {
+  const inviteToken = await ctx.addInvitation(tenantId, role);
+  const token = await signInToken(ctx, account.email, account.secret);
+  const redeem = await request(ctx.app.getHttpServer()).post('/api/v1/identity/invitations/redeem').set('Authorization', `Bearer ${token}`).send({ token: inviteToken });
+  if (redeem.status !== 201) throw new Error(`redeem failed: ${redeem.status} ${JSON.stringify(redeem.body)}`);
+  const enroll = await request(ctx.app.getHttpServer()).post('/api/v1/identity/mfa/enroll').set('Authorization', `Bearer ${token}`);
+  if (enroll.status !== 201) throw new Error(`enroll failed: ${enroll.status} ${JSON.stringify(enroll.body)}`);
+  const code = totpCodeAt(enroll.body.secret as string, Math.floor(ctx.now().getTime() / 1000));
+  const verify = await request(ctx.app.getHttpServer()).post('/api/v1/identity/mfa/verify').set('Authorization', `Bearer ${token}`).send({ code });
+  if (verify.status !== 201) throw new Error(`verify failed: ${verify.status} ${JSON.stringify(verify.body)}`);
+  return token;
+}
+
 /** Deterministic id factory so assertions can be stable. */
 function counterIds(): (prefix: IdPrefix) => string {
   const counters = new Map<string, number>();

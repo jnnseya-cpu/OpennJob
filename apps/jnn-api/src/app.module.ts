@@ -7,6 +7,11 @@ import type { JnnDeps } from './deps';
 import { HealthController } from './health.controller';
 import { IdentityController } from './identity.controller';
 import { IdentityService } from './identity.service';
+import { CrmController } from './crm.controller';
+import { CrmService } from './crm.service';
+import { RequisitionController } from './requisition.controller';
+import { RequisitionService } from './requisition.service';
+import { RubricService } from './rubric.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -19,10 +24,13 @@ export class AppModule {
   static register(deps: JnnDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, IdentityController],
+      controllers: [HealthController, IdentityController, CrmController, RequisitionController],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
         IdentityService,
+        CrmService,
+        RequisitionService,
+        RubricService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],

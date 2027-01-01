@@ -1,4 +1,13 @@
 import type { AuditEntry, IdempotencyRecord, Invitation, OutboxEvent, ProductMembership, Session, Tenant } from './types';
+import type {
+  AdRevision,
+  ClientAccount,
+  CompanyProspect,
+  Mandate,
+  QuoteRequest,
+  Requisition,
+  RubricVersion,
+} from './crm-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -40,6 +49,47 @@ export interface JnnRepository {
   // Outbox
   appendOutbox(event: OutboxEvent): Promise<void>;
   listOutbox(tenantId: string): Promise<OutboxEvent[]>;
+
+  // CRM — company prospects
+  createProspect(prospect: CompanyProspect): Promise<void>;
+  getProspect(id: string): Promise<CompanyProspect | undefined>;
+  saveProspect(prospect: CompanyProspect): Promise<void>;
+  listProspectsByTenant(tenantId: string): Promise<CompanyProspect[]>;
+
+  // CRM — client accounts
+  createClient(client: ClientAccount): Promise<void>;
+  getClient(id: string): Promise<ClientAccount | undefined>;
+  saveClient(client: ClientAccount): Promise<void>;
+  listClientsByTenant(tenantId: string): Promise<ClientAccount[]>;
+
+  // CRM — mandates
+  createMandate(mandate: Mandate): Promise<void>;
+  getMandate(id: string): Promise<Mandate | undefined>;
+  saveMandate(mandate: Mandate): Promise<void>;
+  listMandatesByClient(clientId: string): Promise<Mandate[]>;
+
+  // Requisitions
+  createRequisition(requisition: Requisition): Promise<void>;
+  getRequisition(id: string): Promise<Requisition | undefined>;
+  saveRequisition(requisition: Requisition): Promise<void>;
+  listRequisitionsByTenant(tenantId: string): Promise<Requisition[]>;
+
+  // Quote requests
+  createQuote(quote: QuoteRequest): Promise<void>;
+  getQuote(id: string): Promise<QuoteRequest | undefined>;
+  saveQuote(quote: QuoteRequest): Promise<void>;
+  listQuotesByRequisition(requisitionId: string): Promise<QuoteRequest[]>;
+
+  // Rubric versions
+  createRubric(rubric: RubricVersion): Promise<void>;
+  getRubric(id: string): Promise<RubricVersion | undefined>;
+  saveRubric(rubric: RubricVersion): Promise<void>;
+  listRubricsByRequisition(requisitionId: string): Promise<RubricVersion[]>;
+
+  // Ad revisions
+  createAdRevision(ad: AdRevision): Promise<void>;
+  getAdRevision(id: string): Promise<AdRevision | undefined>;
+  listAdRevisionsByRequisition(requisitionId: string): Promise<AdRevision[]>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -147,4 +197,60 @@ export class InMemoryJnnRepository implements JnnRepository {
   listOutbox(tenantId: string): Promise<OutboxEvent[]> {
     return Promise.resolve(this.outbox.filter((e) => e.tenantId === tenantId).map(clone));
   }
+
+  private readonly prospects = new Map<string, CompanyProspect>();
+  private readonly clients = new Map<string, ClientAccount>();
+  private readonly mandates = new Map<string, Mandate>();
+  private readonly requisitions = new Map<string, Requisition>();
+  private readonly quotes = new Map<string, QuoteRequest>();
+  private readonly rubrics = new Map<string, RubricVersion>();
+  private readonly adRevisions = new Map<string, AdRevision>();
+
+  private get<T>(map: Map<string, T>, id: string): Promise<T | undefined> {
+    const v = map.get(id);
+    return Promise.resolve(v ? clone(v) : undefined);
+  }
+  private put<T extends { id: string }>(map: Map<string, T>, value: T): Promise<void> {
+    map.set(value.id, clone(value));
+    return Promise.resolve();
+  }
+  private list<T>(map: Map<string, T>, match: (v: T) => boolean): Promise<T[]> {
+    const out: T[] = [];
+    for (const v of map.values()) if (match(v)) out.push(clone(v));
+    return Promise.resolve(out);
+  }
+
+  createProspect = (p: CompanyProspect): Promise<void> => this.put(this.prospects, p);
+  getProspect = (id: string): Promise<CompanyProspect | undefined> => this.get(this.prospects, id);
+  saveProspect = (p: CompanyProspect): Promise<void> => this.put(this.prospects, p);
+  listProspectsByTenant = (tenantId: string): Promise<CompanyProspect[]> => this.list(this.prospects, (p) => p.tenantId === tenantId);
+
+  createClient = (c: ClientAccount): Promise<void> => this.put(this.clients, c);
+  getClient = (id: string): Promise<ClientAccount | undefined> => this.get(this.clients, id);
+  saveClient = (c: ClientAccount): Promise<void> => this.put(this.clients, c);
+  listClientsByTenant = (tenantId: string): Promise<ClientAccount[]> => this.list(this.clients, (c) => c.tenantId === tenantId);
+
+  createMandate = (m: Mandate): Promise<void> => this.put(this.mandates, m);
+  getMandate = (id: string): Promise<Mandate | undefined> => this.get(this.mandates, id);
+  saveMandate = (m: Mandate): Promise<void> => this.put(this.mandates, m);
+  listMandatesByClient = (clientId: string): Promise<Mandate[]> => this.list(this.mandates, (m) => m.clientId === clientId);
+
+  createRequisition = (r: Requisition): Promise<void> => this.put(this.requisitions, r);
+  getRequisition = (id: string): Promise<Requisition | undefined> => this.get(this.requisitions, id);
+  saveRequisition = (r: Requisition): Promise<void> => this.put(this.requisitions, r);
+  listRequisitionsByTenant = (tenantId: string): Promise<Requisition[]> => this.list(this.requisitions, (r) => r.tenantId === tenantId);
+
+  createQuote = (q: QuoteRequest): Promise<void> => this.put(this.quotes, q);
+  getQuote = (id: string): Promise<QuoteRequest | undefined> => this.get(this.quotes, id);
+  saveQuote = (q: QuoteRequest): Promise<void> => this.put(this.quotes, q);
+  listQuotesByRequisition = (requisitionId: string): Promise<QuoteRequest[]> => this.list(this.quotes, (q) => q.requisitionId === requisitionId);
+
+  createRubric = (r: RubricVersion): Promise<void> => this.put(this.rubrics, r);
+  getRubric = (id: string): Promise<RubricVersion | undefined> => this.get(this.rubrics, id);
+  saveRubric = (r: RubricVersion): Promise<void> => this.put(this.rubrics, r);
+  listRubricsByRequisition = (requisitionId: string): Promise<RubricVersion[]> => this.list(this.rubrics, (r) => r.requisitionId === requisitionId);
+
+  createAdRevision = (a: AdRevision): Promise<void> => this.put(this.adRevisions, a);
+  getAdRevision = (id: string): Promise<AdRevision | undefined> => this.get(this.adRevisions, id);
+  listAdRevisionsByRequisition = (requisitionId: string): Promise<AdRevision[]> => this.list(this.adRevisions, (a) => a.requisitionId === requisitionId);
 }

@@ -50,3 +50,87 @@ export type ProvisionCandidateBody = z.infer<typeof provisionCandidateSchema>;
 export const redeemInvitationSchema = z.object({ token: text(512) }).strict();
 
 export const mfaVerifySchema = z.object({ code: z.string().regex(/^\d{6}$/, 'must be a 6-digit code') }).strict();
+
+// ---- R02: CRM, requisitions, quotes, rubrics, adverts ----
+
+const SECTIONS = ['CV', 'APPLICATION', 'COMPETENCY', 'BEHAVIOUR'] as const;
+const PAY_BASES = ['hourly', 'daily', 'annual', 'unspecified'] as const;
+const CREDIT = ['ok', 'hold', 'unknown'] as const;
+const currency = z.string().trim().regex(/^[A-Z]{3}$/, 'must be an ISO 4217 currency code');
+const isoDateTime = z
+  .string()
+  .trim()
+  .refine((v) => !Number.isNaN(Date.parse(v)), 'must be a valid date/time');
+
+export const createProspectSchema = z
+  .object({
+    legalName: text(200),
+    knownAliases: z.array(text(200)).max(20).default([]),
+    sourceBasis: text(500),
+  })
+  .strict();
+
+export const createClientSchema = z
+  .object({
+    legalName: text(200),
+    prospectId: optionalText(128),
+    creditStatus: z.enum(CREDIT).optional(),
+  })
+  .strict();
+
+export const createMandateSchema = z.object({ scope: text(500) }).strict();
+
+const advertisedRateSchema = z
+  .object({
+    min: z.number().nonnegative(),
+    max: z.number().nonnegative(),
+    currency,
+    period: z.enum(PAY_BASES),
+  })
+  .strict();
+
+export const createRequisitionSchema = z
+  .object({
+    clientId: text(128),
+    roleTitle: text(200),
+    hours: text(100),
+    startDate: optionalText(40),
+    endDate: optionalText(40),
+    requirements: z.array(text(500)).max(50).default([]),
+    payBasis: z.enum(PAY_BASES),
+    advertisedRate: advertisedRateSchema.optional(),
+    source: text(200),
+  })
+  .strict();
+
+export const createQuoteSchema = z
+  .object({ route: text(200), rateInputs: text(500), externalQuoteReference: optionalText(200) })
+  .strict();
+
+export const approveQuoteSchema = z.object({ approvedRate: advertisedRateSchema, validUntil: isoDateTime }).strict();
+
+export const createRubricSchema = z
+  .object({
+    purpose: text(500),
+    sections: z
+      .array(z.object({ section: z.enum(SECTIONS), weight: z.number().int().min(0).max(100) }).strict())
+      .length(4),
+    criteria: z
+      .array(
+        z
+          .object({
+            criterion_id: text(128),
+            section: z.enum(SECTIONS),
+            text: text(500),
+            weight: z.number().int().min(0).max(100),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+
+export const createAdSchema = z.object({ locale: text(20), text: text(5000), rubricVersionId: optionalText(128) }).strict();
+export const attachMandateSchema = z.object({ mandateId: text(128) }).strict();
+export const setCreditSchema = z.object({ creditStatus: z.enum(CREDIT) }).strict();
