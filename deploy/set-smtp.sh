@@ -39,6 +39,8 @@ echo "== Restarting the API with SMTP"
 echo "== Checking the login at $HOST:$PORT (nothing is sent)"
 for _ in $(seq 1 20); do ./oj exec -T api true >/dev/null 2>&1 && break; sleep 2; done
 ./oj exec -T api node -e '
-const n = require("nodemailer"); const e = process.env; const tls = e.SMTP_PORT === "465";
+// nodemailer is installed under apps/api/node_modules (it does not hoist to the root),
+// so resolve it the way the app does, from the API entry point, not from this eval cwd (/app).
+const n = require("module").createRequire("/app/apps/api/dist/main.js")("nodemailer"); const e = process.env; const tls = e.SMTP_PORT === "465";
 n.createTransport({ host: e.SMTP_HOST, port: Number(e.SMTP_PORT), secure: tls, requireTLS: !tls, auth: { user: e.SMTP_USER, pass: e.SMTP_PASSWORD }, connectionTimeout: 15000 })
  .verify().then(() => console.log("SMTP login OK: e-mail is on."), (err) => { console.log("SMTP login FAILED (" + (err.code || err.name) + "). Check the address and password in Hostinger, then run this again."); process.exit(1); });'
