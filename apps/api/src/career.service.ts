@@ -16,6 +16,7 @@ import {
   planDay,
   preferencesOf,
   qualifyOpportunity,
+  summariseOutcomeFeedback,
   vacancyIntelligence,
 } from '@opennjob/core';
 import type {
@@ -36,6 +37,7 @@ import type {
   MilestoneType,
   OpportunityQualification,
   OpportunityRecord,
+  OutcomeFeedbackRecord,
   Passport,
   PlanSignal,
   PlannedAction,
@@ -56,6 +58,7 @@ import type {
   CreateWatchInput,
   MilestoneInput,
   PursueInput,
+  RecordOutcomeFeedbackInput,
   SaveRevisionInput,
   UpdateCampaignInput,
   UpdateClaimInput,
@@ -743,7 +746,37 @@ export class CareerService {
         milestones: milestones.map((m) => ({ eventType: m.eventType, occurredAt: m.occurredAt })),
       };
     }));
-    return diagnoseCampaign(events, this.now());
+    const feedback = summariseOutcomeFeedback(await this.deps.repository.listOutcomeFeedback(userId));
+    return { ...diagnoseCampaign(events, this.now()), feedback };
+  }
+
+  // ----- JH-14 outcome feedback (candidate-recorded; labelled provenance; never invents a cause) --
+
+  async recordOutcomeFeedback(userId: string, linkId: string, input: RecordOutcomeFeedbackInput): Promise<OutcomeFeedbackRecord> {
+    this.ensureEnabled();
+    const link = await this.deps.repository.getApplicationLink(userId, linkId);
+    if (!link) throw new NotFoundException('Application not found');
+    const now = this.now();
+    const record: OutcomeFeedbackRecord = {
+      id: this.deps.newId(),
+      userId,
+      linkId,
+      disposition: input.disposition,
+      // The candidate states the provenance; the platform never upgrades it or fabricates employer words.
+      provenance: input.provenance ?? (input.feedbackText ? 'candidate_observation' : 'unknown'),
+      ...(input.feedbackText ? { feedbackText: input.feedbackText } : {}),
+      ...(input.stage ? { stage: input.stage } : {}),
+      occurredAt: input.occurredAt ?? now,
+      createdAt: now,
+    };
+    await this.deps.repository.saveOutcomeFeedback(record);
+    await this.emit(userId, 'career.outcome_recorded', { disposition: record.disposition, provenance: record.provenance });
+    return record;
+  }
+
+  async listOutcomeFeedback(userId: string) {
+    this.ensureEnabled();
+    return summariseOutcomeFeedback(await this.deps.repository.listOutcomeFeedback(userId));
   }
 
   // ----- JH-15 offers (candidate-recorded; deterministic comparison; never negotiates/commits) --
@@ -888,6 +921,7 @@ export class CareerService {
       this.deps.repository.listWatches(userId),
     ]);
     const watchlist = await Promise.all(watches.map(async (w) => ({ ...w, signals: await this.deps.repository.listSignals(userId, w.id) })));
-    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks, offers, watchlist };
+    const outcomeFeedback = await this.deps.repository.listOutcomeFeedback(userId);
+    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks, offers, watchlist, outcomeFeedback };
   }
 }

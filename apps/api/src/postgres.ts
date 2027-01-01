@@ -2,7 +2,7 @@ import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
 import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OpportunitySnapshot, OutcomeFeedbackRecord } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -899,8 +899,47 @@ export class PostgresRepository implements Repository {
     );
   }
 
+  private outcomeFeedbackOf(r: Row): OutcomeFeedbackRecord {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<OutcomeFeedbackRecord>({
+      id,
+      userId,
+      linkId: r.application_link_id as string,
+      disposition: r.disposition as OutcomeFeedbackRecord['disposition'],
+      provenance: r.provenance as OutcomeFeedbackRecord['provenance'],
+      feedbackText: r.feedback_text_enc ? this.cipher.decrypt(r.feedback_text_enc as string, `career.outcome:${userId}:${id}`) : null,
+      stage: r.stage_enc ? this.cipher.decrypt(r.stage_enc as string, `career.outcome.stage:${userId}:${id}`) : null,
+      occurredAt: iso(r.occurred_at),
+      createdAt: iso(r.created_at),
+    });
+  }
+  async listOutcomeFeedback(userId: string): Promise<OutcomeFeedbackRecord[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_outcome_feedback WHERE user_id = $1 ORDER BY occurred_at DESC', [userId]);
+    return rows.map((r) => this.outcomeFeedbackOf(r));
+  }
+  async saveOutcomeFeedback(o: OutcomeFeedbackRecord): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_outcome_feedback (id, user_id, application_link_id, disposition, provenance, feedback_text_enc, stage_enc, occurred_at, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET disposition=EXCLUDED.disposition, provenance=EXCLUDED.provenance, feedback_text_enc=EXCLUDED.feedback_text_enc, stage_enc=EXCLUDED.stage_enc, occurred_at=EXCLUDED.occurred_at`,
+      [
+        o.id,
+        o.userId,
+        o.linkId,
+        o.disposition,
+        o.provenance,
+        o.feedbackText ? this.cipher.encrypt(o.feedbackText, `career.outcome:${o.userId}:${o.id}`) : null,
+        o.stage ? this.cipher.encrypt(o.stage, `career.outcome.stage:${o.userId}:${o.id}`) : null,
+        o.occurredAt,
+        o.createdAt,
+      ],
+    );
+  }
+
   async deleteCareerDataForUser(userId: string): Promise<void> {
     // Child-to-parent order; the users FK also cascades, but explicit deletion keeps parity with InMemory.
+    await this.db.query('DELETE FROM career_outcome_feedback WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM employer_signals WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM employer_watchlist WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM career_offers WHERE user_id = $1', [userId]);

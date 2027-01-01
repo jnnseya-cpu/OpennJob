@@ -7,11 +7,77 @@
  * reject or defer. No AI is involved.
  */
 
+import type { FeedbackProvenance, OutcomeDisposition, OutcomeFeedbackRecord } from './career-types';
+
 export interface OutcomeEvent {
   linkId: string;
   route: 'platform' | 'manual';
   submittedAt?: string;
   milestones: { eventType: string; occurredAt: string }[];
+}
+
+export interface FeedbackLine {
+  linkId: string;
+  disposition: OutcomeDisposition;
+  provenance: FeedbackProvenance;
+  occurredAt: string;
+  /** Display-safe one-liner: a cause is stated as fact ONLY for explicit_feedback. */
+  display: string;
+  /** The candidate's exact words, passed through verbatim (never paraphrased into a cause). */
+  quote?: string;
+}
+
+export interface OutcomeFeedbackSummary {
+  schemaVersion: 'jh-feedback-v1';
+  total: number;
+  byProvenance: Record<FeedbackProvenance, number>;
+  lines: FeedbackLine[];
+  /** One honest caveat shown beside the feedback. */
+  note: string;
+}
+
+const DISPOSITION_WORD: Record<OutcomeDisposition, string> = {
+  rejected: 'Not progressed',
+  withdrawn: 'You withdrew',
+  no_response: 'No response yet',
+  progressed: 'Progressed',
+  on_hold: 'On hold',
+  other: 'Outcome recorded',
+};
+
+/**
+ * JH-14/JH-T39. Turn candidate-recorded outcomes into display-safe lines. The platform NEVER
+ * invents a reason: a cause is only ever stated for `explicit_feedback` (the employer's own
+ * words), observations are framed as the candidate's read, and an `ai_hypothesis` is always
+ * marked unconfirmed. `no_response` is never called a rejection.
+ */
+export function summariseOutcomeFeedback(records: OutcomeFeedbackRecord[]): OutcomeFeedbackSummary {
+  const byProvenance: Record<FeedbackProvenance, number> = { explicit_feedback: 0, candidate_observation: 0, ai_hypothesis: 0, unknown: 0 };
+  const lines: FeedbackLine[] = [];
+  const sorted = [...records].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  for (const r of sorted) {
+    byProvenance[r.provenance] += 1;
+    const word = DISPOSITION_WORD[r.disposition];
+    const quote = r.feedbackText?.trim() ? r.feedbackText.trim() : undefined;
+    let display: string;
+    if (r.provenance === 'explicit_feedback') {
+      display = quote ? `${word}. The employer said: “${quote}”.` : `${word}. Employer feedback recorded.`;
+    } else if (r.provenance === 'candidate_observation') {
+      display = quote ? `${word}. Your note: “${quote}” (your observation, not the employer’s words).` : `${word}. You recorded an observation.`;
+    } else if (r.provenance === 'ai_hypothesis') {
+      display = quote ? `${word}. Possible (unconfirmed): “${quote}”. Not a stated reason.` : `${word}. A tentative suggestion only — no confirmed reason.`;
+    } else {
+      display = `${word}. No reason was given or recorded.`;
+    }
+    lines.push({ linkId: r.linkId, disposition: r.disposition, provenance: r.provenance, occurredAt: r.occurredAt, display, ...(quote ? { quote } : {}) });
+  }
+  return {
+    schemaVersion: 'jh-feedback-v1',
+    total: records.length,
+    byProvenance,
+    lines,
+    note: 'Outcomes and any feedback are what you recorded. A reason is shown as fact only when it came from the employer; silence is never treated as a rejection.',
+  };
 }
 
 export interface FunnelWindow {

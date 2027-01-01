@@ -12,7 +12,7 @@ const REAL = loadMigrations(defaultMigrationsDir({}));
 
 describe('migration files', () => {
   it('are versioned, ordered and checksummed, and wrap nothing in their own transaction', () => {
-    expect(REAL.map((m) => `${m.version}_${m.name}`)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist']);
+    expect(REAL.map((m) => `${m.version}_${m.name}`)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist', '014_career_outcome_feedback']);
     for (const m of REAL) {
       expect(m.checksum).toMatch(/^[0-9a-f]{64}$/);
       // The runner supplies the transaction; a COMMIT inside a file would end it early.
@@ -62,14 +62,14 @@ describe.skipIf(!hasPostgres)('running migrations against a live PostgreSQL', ()
     (await client.query('SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY 1', [db.schema])).rows.map((r) => r.table_name as string);
 
   it('reports everything as pending on an empty database', async () => {
-    expect(await pendingMigrations(client, REAL)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist']);
+    expect(await pendingMigrations(client, REAL)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist', '014_career_outcome_feedback']);
     expect(await tables()).toEqual([]);
   });
 
   it('applies every migration once, in order, and records each in schema_migrations', async () => {
     const first = await runMigrations(client, REAL);
-    expect(first).toEqual({ applied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist'], alreadyApplied: [], newer: [] });
-    expect(await tables()).toEqual(['admins', 'applications', 'auth_tokens', 'campaign_application_links', 'campaign_milestones', 'career_campaigns', 'career_contacts', 'career_cv_revisions', 'career_offers', 'career_tasks', 'credit_entries', 'employer_signals', 'employer_watchlist', 'events', 'evidence_claims', 'jobs', 'notification_deliveries', 'notification_preferences', 'notifications', 'opportunity_records', 'passports', 'platform_claims', 'platform_settings', 'profiles', 'rate_limit_windows', 'schema_migrations', 'screening_answers', 'standing_authorisations', 'usage_records', 'users']);
+    expect(first).toEqual({ applied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist', '014_career_outcome_feedback'], alreadyApplied: [], newer: [] });
+    expect(await tables()).toEqual(['admins', 'applications', 'auth_tokens', 'campaign_application_links', 'campaign_milestones', 'career_campaigns', 'career_contacts', 'career_cv_revisions', 'career_offers', 'career_outcome_feedback', 'career_tasks', 'credit_entries', 'employer_signals', 'employer_watchlist', 'events', 'evidence_claims', 'jobs', 'notification_deliveries', 'notification_preferences', 'notifications', 'opportunity_records', 'passports', 'platform_claims', 'platform_settings', 'profiles', 'rate_limit_windows', 'schema_migrations', 'screening_answers', 'standing_authorisations', 'usage_records', 'users']);
     const recorded = (await client.query('SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version')).rows;
     expect(recorded.map((r) => [r.version, r.name, r.checksum])).toEqual(REAL.map((m) => [m.version, m.name, m.checksum]));
     expect(recorded.every((r) => r.applied_at instanceof Date)).toBe(true);
@@ -80,7 +80,7 @@ describe.skipIf(!hasPostgres)('running migrations against a live PostgreSQL', ()
     await client.query("INSERT INTO users (id, email, password_hash, accepted_terms_version, accepted_privacy_version, consent_at) VALUES ('keep', 'keep@example.org', 'x', 't', 'p', now())");
     const before = (await client.query('SELECT version, applied_at FROM schema_migrations ORDER BY version')).rows;
     for (let i = 0; i < 2; i += 1) {
-      expect(await runMigrations(client, REAL)).toEqual({ applied: [], alreadyApplied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist'], newer: [] });
+      expect(await runMigrations(client, REAL)).toEqual({ applied: [], alreadyApplied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist', '014_career_outcome_feedback'], newer: [] });
     }
     expect((await client.query('SELECT version, applied_at FROM schema_migrations ORDER BY version')).rows).toEqual(before);
     expect((await client.query('SELECT id FROM users')).rows).toEqual([{ id: 'keep' }]);
@@ -99,35 +99,35 @@ describe.skipIf(!hasPostgres)('running migrations against a live PostgreSQL', ()
         [db.schema],
       )
     ).rows.map((r) => r.t as string);
-    expect(cascades).toEqual(['applications', 'auth_tokens', 'campaign_application_links', 'campaign_milestones', 'career_campaigns', 'career_contacts', 'career_cv_revisions', 'career_offers', 'career_tasks', 'credit_entries', 'employer_signals', 'employer_watchlist', 'events', 'evidence_claims', 'notification_deliveries', 'notification_preferences', 'notifications', 'opportunity_records', 'passports', 'profiles', 'screening_answers', 'standing_authorisations', 'usage_records']);
+    expect(cascades).toEqual(['applications', 'auth_tokens', 'campaign_application_links', 'campaign_milestones', 'career_campaigns', 'career_contacts', 'career_cv_revisions', 'career_offers', 'career_outcome_feedback', 'career_tasks', 'credit_entries', 'employer_signals', 'employer_watchlist', 'events', 'evidence_claims', 'notification_deliveries', 'notification_preferences', 'notifications', 'opportunity_records', 'passports', 'profiles', 'screening_answers', 'standing_authorisations', 'usage_records']);
   });
 
   const REAL_NAMES = REAL.map((m) => `${m.version}_${m.name}`);
 
   it('applies a new migration on top, rolls a failing one back completely, and names it', async () => {
-    const good: MigrationFile = { version: '014', name: 'extra', sql: 'CREATE TABLE extra_one (id INT); CREATE TABLE extra_two (id INT);', checksum: 'c3' };
-    const bad: MigrationFile = { version: '015', name: 'broken', sql: 'CREATE TABLE half_made (id INT); SELECT * FROM table_that_does_not_exist;', checksum: 'c4' };
-    await expect(runMigrations(client, [...REAL, good, bad])).rejects.toThrow(/Migration 015_broken failed and was rolled back/);
+    const good: MigrationFile = { version: '015', name: 'extra', sql: 'CREATE TABLE extra_one (id INT); CREATE TABLE extra_two (id INT);', checksum: 'c3' };
+    const bad: MigrationFile = { version: '016', name: 'broken', sql: 'CREATE TABLE half_made (id INT); SELECT * FROM table_that_does_not_exist;', checksum: 'c4' };
+    await expect(runMigrations(client, [...REAL, good, bad])).rejects.toThrow(/Migration 016_broken failed and was rolled back/);
     expect(await tables()).toContain('extra_two');
     expect(await tables()).not.toContain('half_made');
-    expect(await pendingMigrations(client, [...REAL, good, bad])).toEqual(['015_broken']);
+    expect(await pendingMigrations(client, [...REAL, good, bad])).toEqual(['016_broken']);
     // The lock was released: the next run is not left waiting.
-    expect(await runMigrations(client, [...REAL, good])).toEqual({ applied: [], alreadyApplied: [...REAL_NAMES, '014_extra'], newer: [] });
+    expect(await runMigrations(client, [...REAL, good])).toEqual({ applied: [], alreadyApplied: [...REAL_NAMES, '015_extra'], newer: [] });
   });
 
   it('refuses to run when an applied migration was edited, or when the database is ahead of the code', async () => {
-    const extra: MigrationFile = { version: '014', name: 'extra', sql: '', checksum: 'c3' }; // applied by the test above
+    const extra: MigrationFile = { version: '015', name: 'extra', sql: '', checksum: 'c3' }; // applied by the test above
     const edited = [...REAL.map((m, i) => (i === 0 ? { ...m, checksum: 'different' } : m)), extra];
     await expect(runMigrations(client, edited)).rejects.toThrow(/001_initial_schema was changed after it was applied/);
-    await expect(runMigrations(client, REAL)).rejects.toThrow(/has migration 014, which this code does not know/);
+    await expect(runMigrations(client, REAL)).rejects.toThrow(/has migration 015, which this code does not know/);
   });
 
   it('while rolling back, older code accepts migrations newer than all of its own, and nothing else', async () => {
-    // 014 (from the tests above) is newer than everything in REAL: a rollback may go on.
-    expect((await runMigrations(client, REAL, { allowNewer: true })).newer).toEqual(['014']);
-    // Code that knows 015 but not 014 has a gap, not a newer schema: still refused.
-    const later: MigrationFile = { version: '015', name: 'later', sql: '', checksum: 'c9' };
-    await expect(runMigrations(client, [...REAL, later], { allowNewer: true })).rejects.toThrow(/has migration 014, which this code does not know/);
+    // 015 (from the tests above) is newer than everything in REAL: a rollback may go on.
+    expect((await runMigrations(client, REAL, { allowNewer: true })).newer).toEqual(['015']);
+    // Code that knows 016 but not 015 has a gap, not a newer schema: still refused.
+    const later: MigrationFile = { version: '016', name: 'later', sql: '', checksum: 'c9' };
+    await expect(runMigrations(client, [...REAL, later], { allowNewer: true })).rejects.toThrow(/has migration 015, which this code does not know/);
   });
 
   it('two runs at the same time do not collide', async () => {

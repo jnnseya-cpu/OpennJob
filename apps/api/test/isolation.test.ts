@@ -104,6 +104,8 @@ const ROUTES = [
   'POST /career/tasks/:id/status',
   'GET /career/plan',
   'GET /career/diagnostics',
+  'GET /career/outcome-feedback',
+  'POST /career/applications/:linkId/outcome-feedback',
   'GET /career/offers',
   'POST /career/offers',
   'PUT /career/offers/:id',
@@ -457,6 +459,13 @@ for (const backend of BACKENDS) {
       await b.delete(`/career/watchlist/${aWatch.id}`).expect(404);
       await b.post(`/career/watchlist/${aWatch.id}/signal`).send({ summary: 'x' }).expect(404);
 
+      // A pursues the opportunity and records a private outcome with the employer's words; B cannot
+      // read it, cannot record against A's application, and sees an empty feedback list.
+      const aLink = (await t.api.post(`/career/opportunities/${aOpp.opportunity.id}/pursue`).send({ route: 'manual', externalRef: 'ref-a' }).expect(201)).body as { id: string };
+      await t.api.post(`/career/applications/${aLink.id}/outcome-feedback`).send({ disposition: 'rejected', provenance: 'explicit_feedback', feedbackText: "A's private outcome note." }).expect(201);
+      await b.post(`/career/applications/${aLink.id}/outcome-feedback`).send({ disposition: 'rejected' }).expect(404);
+      expect((await b.get('/career/outcome-feedback').expect(200)).body.lines).toEqual([]);
+
       // B cannot change A's campaign, even knowing its id and version.
       await b.put(`/career/campaign/${aCamp.id}`).send({ expectedVersion: aCamp.configVersion, goal: 'advancement' }).expect(404);
       await b.post(`/career/campaign/${aCamp.id}/pause`).expect(404);
@@ -473,6 +482,7 @@ for (const backend of BACKENDS) {
       expect(bExport).not.toContain("A's private contact note");
       expect(bExport).not.toContain("A's private offer note");
       expect(bExport).not.toContain("A's private watch note");
+      expect(bExport).not.toContain("A's private outcome note");
       expect(bExport).toContain("B's note");
       expect(bOpp.opportunity.id).not.toBe(aOpp.opportunity.id);
     });

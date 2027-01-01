@@ -2,7 +2,7 @@ import type { Admin, Application, DomainEvent, Job, Notification, NotificationDe
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord } from './career-types';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OutcomeFeedbackRecord } from './career-types';
 
 /** Thrown by createUser when the email address already has an account. */
 export class EmailTakenError extends Error {
@@ -162,6 +162,10 @@ export interface Repository {
   listSignals(userId: string, watchId: string): Promise<EmployerSignal[]>;
   saveSignal(signal: EmployerSignal): Promise<void>;
 
+  // JH-14 outcome feedback
+  listOutcomeFeedback(userId: string): Promise<OutcomeFeedbackRecord[]>;
+  saveOutcomeFeedback(record: OutcomeFeedbackRecord): Promise<void>;
+
   /** Removes every career-campaign row for the user (account deletion; InMemory uses it in deleteUser). */
   deleteCareerDataForUser(userId: string): Promise<void>;
 
@@ -228,6 +232,7 @@ export class InMemoryRepository implements Repository {
   private readonly offers = new Map<string, CareerOffer>();
   private readonly watches = new Map<string, EmployerWatch>();
   private readonly signals = new Map<string, EmployerSignal>();
+  private readonly outcomeFeedback = new Map<string, OutcomeFeedbackRecord>();
   private readonly admins = new Map<string, Admin>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
@@ -576,6 +581,12 @@ export class InMemoryRepository implements Repository {
   async saveSignal(signal: EmployerSignal) {
     this.signals.set(signal.id, { ...signal });
   }
+  async listOutcomeFeedback(userId: string) {
+    return [...this.outcomeFeedback.values()].filter((r) => r.userId === userId).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  }
+  async saveOutcomeFeedback(record: OutcomeFeedbackRecord) {
+    this.outcomeFeedback.set(record.id, { ...record });
+  }
 
   async deleteCareerDataForUser(userId: string) {
     for (const [id, c] of this.campaigns) if (c.userId === userId) this.campaigns.delete(id);
@@ -589,6 +600,7 @@ export class InMemoryRepository implements Repository {
     for (const [id, o] of this.offers) if (o.userId === userId) this.offers.delete(id);
     for (const [id, s] of this.signals) if (s.userId === userId) this.signals.delete(id);
     for (const [id, w] of this.watches) if (w.userId === userId) this.watches.delete(id);
+    for (const [id, r] of this.outcomeFeedback) if (r.userId === userId) this.outcomeFeedback.delete(id);
   }
 
   async createAdmin(admin: Admin) {
