@@ -1,4 +1,4 @@
--- OpennJob - migration 011: OpennJob campaign campaign foundation (additive; spec docs/OPENNJOB-CAMPAIGN-SPEC.md).
+-- OpennJob - migration 011: Job Hunter OS campaign foundation (additive; spec docs/JOB-HUNTER-OS.md).
 --
 -- A private, per-user career-campaign sidecar on top of the existing domain. It never replaces
 -- profiles, jobs, applications, the match score or the safety policy. Every table references
