@@ -11,6 +11,7 @@ import type {
 import type { Application, Job } from './job-types';
 import type { Attempt, CriterionMarkRecord, ItemVersion, TestAssignment, TestFormVersion } from './studio-types';
 import type { CompositeAssessment, HumanReviewRecord, Interview, InterviewPacket } from './review-types';
+import type { Offer, PlacementIntent } from './placement-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -148,6 +149,16 @@ export interface JnnRepository {
   getInterview(id: string): Promise<Interview | undefined>;
   saveInterview(i: Interview): Promise<void>;
   listInterviewsByApplication(applicationId: string): Promise<Interview[]>;
+
+  // Offers, placement intents
+  createOffer(o: Offer): Promise<void>;
+  getOffer(id: string): Promise<Offer | undefined>;
+  saveOffer(o: Offer): Promise<void>;
+  findOfferByApplication(applicationId: string): Promise<Offer | undefined>;
+  createIntent(i: PlacementIntent): Promise<void>;
+  getIntent(id: string): Promise<PlacementIntent | undefined>;
+  saveIntent(i: PlacementIntent): Promise<void>;
+  findIntentByApplication(applicationId: string): Promise<PlacementIntent | undefined>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -377,4 +388,16 @@ export class InMemoryJnnRepository implements JnnRepository {
   getInterview = (id: string): Promise<Interview | undefined> => this.get(this.interviews, id);
   saveInterview = (i: Interview): Promise<void> => this.put(this.interviews, i);
   listInterviewsByApplication = (applicationId: string): Promise<Interview[]> => this.list(this.interviews, (i) => i.applicationId === applicationId);
+
+  private readonly offers = new Map<string, Offer>();
+  private readonly intents = new Map<string, PlacementIntent>();
+
+  createOffer = (o: Offer): Promise<void> => this.put(this.offers, o);
+  getOffer = (id: string): Promise<Offer | undefined> => this.get(this.offers, id);
+  saveOffer = (o: Offer): Promise<void> => this.put(this.offers, o);
+  findOfferByApplication = (applicationId: string): Promise<Offer | undefined> => this.list(this.offers, (o) => o.applicationId === applicationId).then((xs) => xs[0]);
+  createIntent = (i: PlacementIntent): Promise<void> => this.put(this.intents, i);
+  getIntent = (id: string): Promise<PlacementIntent | undefined> => this.get(this.intents, id);
+  saveIntent = (i: PlacementIntent): Promise<void> => this.put(this.intents, i);
+  findIntentByApplication = (applicationId: string): Promise<PlacementIntent | undefined> => this.list(this.intents, (i) => i.applicationId === applicationId).then((xs) => xs[0]);
 }

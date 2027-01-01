@@ -24,6 +24,37 @@ export interface JobBoardPort {
 }
 
 /**
+ * The employer handoff port (§15.5). The DEFAULT is a native secure manual handoff: JNN records a
+ * handoff package and waits for a real employer readiness receipt entered by an operator. The
+ * optional VERYX bridge adapter is OFF (see @jnn/core BRIDGE_ENABLED) and is never used until a
+ * real, authorised employer integration is in place. No payroll, RTW, bank or tax data ever travels
+ * through this port — only permitted placement statuses.
+ */
+export type HandoffChannel = 'manual' | 'veryx_bridge';
+
+export interface HandoffResult {
+  channel: HandoffChannel;
+  status: 'awaiting_employer_receipt' | 'not_connected';
+  receiptRef: string | null;
+  note: string;
+}
+
+export interface EmployerHandoffPort {
+  readonly bridgeConnected: boolean;
+  handoff(input: { intentId: string; channel: HandoffChannel; newReceiptRef: () => string }): Promise<HandoffResult>;
+}
+
+export const manualEmployerHandoff: EmployerHandoffPort = {
+  bridgeConnected: false,
+  handoff: ({ channel, newReceiptRef }) => {
+    if (channel === 'manual') {
+      return Promise.resolve({ channel, status: 'awaiting_employer_receipt', receiptRef: newReceiptRef(), note: 'Handoff package recorded; awaiting a manual employer readiness receipt.' });
+    }
+    return Promise.resolve({ channel, status: 'not_connected', receiptRef: null, note: 'The VERYX bridge is not connected; use the manual handoff.' });
+  },
+};
+
+/**
  * The default board: JNN's own first-party careers page works; every other channel is
  * NOT-CONNECTED. Publishing to an external channel yields UNKNOWN with no receipt, so nothing
  * is ever recorded as live that was not actually posted (R-T04). No account-UI automation,

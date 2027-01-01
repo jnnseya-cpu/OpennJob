@@ -226,3 +226,32 @@ export const scheduleInterviewSchema = z
     participants: z.array(text(200)).max(20).default([]),
   })
   .strict();
+
+// ---- R06/R07: offers, placement handoff, assignment ----
+
+export const EMPLOYMENT_ROUTES = ['DIRECT_PAYE_SUPPLY', 'UMBRELLA_EMPLOYMENT_SUPPLY', 'DIRECT_EMPLOYMENT_INTERNAL', 'EXTERNAL_DIRECT_HIRE'] as const;
+export const HANDOFF_BLOCKERS = ['LEGAL_ROUTE_REVIEW', 'EMPLOYER_REVIEW', 'QUOTE_EXPIRED', 'COMPLIANCE_REVIEW', 'CONTRACT_REVIEW', 'CREDIT_REVIEW', 'KID_REVIEW', 'PLACEMENT_CONFLICT', 'DOCUMENT_REVIEW', 'INTEGRATION_RECONCILIATION'] as const;
+
+export const extendOfferSchema = z
+  .object({
+    route: z.enum(EMPLOYMENT_ROUTES),
+    quoteId: idText,
+    startDate: text(40),
+    kidRef: text(128),
+    rateNote: text(500),
+  })
+  .strict();
+
+export const handoffSchema = z.object({ channel: z.enum(['manual', 'veryx_bridge']).default('manual') }).strict();
+
+export const readinessSchema = z
+  .object({
+    accepted: z.boolean(),
+    readiness: z.enum(['PENDING_CHECKS', 'READY_TO_START']).optional(),
+    blockers: z.array(z.enum(HANDOFF_BLOCKERS)).max(15).optional(),
+  })
+  .strict();
+
+export const confirmStartSchema = z.object({ effectiveDate: text(40) }).strict();
+
+export const assignmentTransitionSchema = z.object({ to: z.enum(['END', 'AVAILABLE_FOR_REDEPLOY']) }).strict();

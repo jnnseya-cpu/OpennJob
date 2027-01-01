@@ -3,8 +3,10 @@ import type { z } from 'zod';
 import { Actor, CurrentActor, Roles } from './auth';
 import { ApplicationService } from './application.service';
 import { AssessmentDeliveryService, type CandidateAttemptView } from './assessment-delivery.service';
+import { OfferService } from './offer.service';
 import type { Application } from './job-types';
 import type { Attempt } from './studio-types';
+import type { Offer } from './placement-types';
 import { ZodPipe, saveResponseSchema } from './schemas';
 
 /**
@@ -16,6 +18,7 @@ export class MyController {
   constructor(
     @Inject(ApplicationService) private readonly applications: ApplicationService,
     @Inject(AssessmentDeliveryService) private readonly delivery: AssessmentDeliveryService,
+    @Inject(OfferService) private readonly offers: OfferService,
   ) {}
 
   @Get('applications')
@@ -60,5 +63,17 @@ export class MyController {
   @Post('test-attempts/:id/submit')
   submit(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<Attempt> {
     return this.delivery.submit(actor.subject, id);
+  }
+
+  @Roles('candidate')
+  @Post('applications/:id/offer/accept')
+  acceptOffer(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<Offer> {
+    return this.offers.respond(actor.subject, id, true);
+  }
+
+  @Roles('candidate')
+  @Post('applications/:id/offer/decline')
+  declineOffer(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<Offer> {
+    return this.offers.respond(actor.subject, id, false);
   }
 }

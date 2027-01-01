@@ -94,6 +94,7 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
     'interview:authorise',
     'offer:approve',
     'placement:approve',
+    'audit:read',
   ],
   client_hirer_reviewer: [],
   independent_reviewer: ['application:read_evidence', 'assessment:moderate', 'review:decide'],
