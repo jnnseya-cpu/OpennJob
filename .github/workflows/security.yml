@@ -51,7 +51,7 @@ jobs:
         run: npm audit || true
 
       # The Python tool, same idea.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - name: Audit the career-agent Python dependencies (advisory)
