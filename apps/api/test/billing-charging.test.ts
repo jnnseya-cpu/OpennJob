@@ -1,8 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Application, CreditEntry, Job, RateCard } from '@opennjob/core';
+import type { Application, CreditEntry, Job, PaymentGatewayPort, RateCard } from '@opennjob/core';
 import { PASSPORT, PROFILE, USER_ID, createTestApp, testConfig } from './helpers';
 import { scriptedLlm } from './helpers';
 import type { TestApp } from './helpers';
+
+/** A payment gateway stand-in: no real network or signatures (those are tested in stripe.test.ts). */
+class FakeGateway implements PaymentGatewayPort {
+  readonly provider = 'stripe' as const;
+  constructor(private readonly behaviour: { throws?: boolean; result?: Awaited<ReturnType<PaymentGatewayPort['confirmTopUp']>> }) {}
+  async beginTopUp() {
+    return { reference: 'cs_test_1', redirectUrl: 'https://pay.example.org/cs_test_1' };
+  }
+  async confirmTopUp() {
+    if (this.behaviour.throws) throw new Error('bad signature');
+    return this.behaviour.result ?? { credited: false as const };
+  }
+}
 
 /**
  * Pay-as-you-go charging (OpennJob opens to everyone on prepaid credits). These tests drive the
@@ -86,5 +99,47 @@ describe('pay-as-you-go charging', () => {
     expect(app.holdReasons ?? []).not.toContain('no-credit');
     expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
     expect((await t.deps.repository.listCreditEntries(USER_ID)).length).toBe(0);
+  });
+});
+
+describe('gateway top-up webhook', () => {
+  const settled = { credited: true as const, userId: USER_ID, reference: 'evt_settled_1', settledMinor: 5000, currency: 'GBP' };
+
+  it('credits the person once for a settled top-up, and is idempotent on a replay', async () => {
+    t = await createTestApp({ sources: [], payments: new FakeGateway({ result: settled }), config: testConfig({ rateCard: RATE_CARD }) });
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
+
+    // The webhook is public (no token): the gateway's signed notification is the authentication.
+    const first = (await t.raw().post('/billing/stripe/webhook').send({ id: 'evt_settled_1', type: 'checkout.session.completed' }).expect(200)).body;
+    expect(first).toMatchObject({ ok: true, credited: true });
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(5000);
+
+    // A replayed delivery carries the same event id -> no double credit.
+    const replay = (await t.raw().post('/billing/stripe/webhook').send({ id: 'evt_settled_1', type: 'checkout.session.completed' }).expect(200)).body;
+    expect(replay).toMatchObject({ ok: true, credited: false, duplicate: true });
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(5000);
+
+    const ledger = (await t.deps.repository.listCreditEntries(USER_ID)) as CreditEntry[];
+    const topups = ledger.filter((e) => e.kind === 'topup');
+    expect(topups).toHaveLength(1);
+    expect(topups[0]).toMatchObject({ amountMinor: 5000, currency: 'GBP', reference: 'evt_settled_1' });
+  });
+
+  it('acknowledges a non-settling event without crediting', async () => {
+    t = await createTestApp({ sources: [], payments: new FakeGateway({ result: { credited: false } }), config: testConfig({ rateCard: RATE_CARD }) });
+    const res = (await t.raw().post('/billing/stripe/webhook').send({ id: 'evt_x', type: 'payment_intent.created' }).expect(200)).body;
+    expect(res).toMatchObject({ ok: true, credited: false });
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
+  });
+
+  it('rejects a notification that fails verification with 400', async () => {
+    t = await createTestApp({ sources: [], payments: new FakeGateway({ throws: true }), config: testConfig({ rateCard: RATE_CARD }) });
+    await t.raw().post('/billing/stripe/webhook').send({ id: 'evt_forged', type: 'checkout.session.completed' }).expect(400);
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
+  });
+
+  it('returns 404 when no gateway is configured', async () => {
+    t = await createTestApp({ sources: [], config: testConfig({ rateCard: RATE_CARD }) });
+    await t.raw().post('/billing/stripe/webhook').send({ id: 'evt_none', type: 'checkout.session.completed' }).expect(404);
   });
 });

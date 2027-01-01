@@ -427,6 +427,24 @@ export class PostgresRepository implements Repository {
     return Number(rows[0]?.s ?? 0);
   }
 
+  async findCreditEntryByReference(reference: string): Promise<CreditEntry | null> {
+    const { rows } = await this.db.query(
+      'SELECT id, user_id, kind, amount_minor, currency, reference, at FROM credit_entries WHERE reference = $1 ORDER BY at ASC, id ASC LIMIT 1',
+      [reference],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: r.id as string,
+      userId: r.user_id as string,
+      kind: r.kind as CreditEntry['kind'],
+      amountMinor: Number(r.amount_minor),
+      currency: r.currency as string,
+      reference: r.reference as string,
+      at: iso(r.at),
+    };
+  }
+
   async deleteCreditForUser(userId: string): Promise<void> {
     await this.db.query('DELETE FROM credit_entries WHERE user_id = $1', [userId]);
   }

@@ -91,6 +91,13 @@ export interface Repository {
   listCreditEntries(userId: string, limit?: number): Promise<CreditEntry[]>;
   /** A person's balance in minor units (the sum of their ledger). */
   creditBalanceMinor(userId: string): Promise<number>;
+  /**
+   * The ledger line with this `reference`, if any, across all users. Used to make a gateway
+   * top-up idempotent: a replayed payment webhook carries the same provider event id, so the
+   * caller skips crediting when this already returns a line. `reference` is a short code, never
+   * personal data.
+   */
+  findCreditEntryByReference(reference: string): Promise<CreditEntry | null>;
   /** Removes a person's whole ledger (account deletion). */
   deleteCreditForUser(userId: string): Promise<void>;
 
@@ -332,6 +339,10 @@ export class InMemoryRepository implements Repository {
   }
   async creditBalanceMinor(userId: string) {
     return balanceOf(this.creditEntries.filter((e) => e.userId === userId));
+  }
+  async findCreditEntryByReference(reference: string) {
+    const found = this.creditEntries.find((e) => e.reference === reference);
+    return found ? clone(found) : null;
   }
   async deleteCreditForUser(userId: string) {
     for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
