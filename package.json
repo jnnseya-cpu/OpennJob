@@ -11,8 +11,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "npm run build -w @opennjob/core && npm run build -w @opennjob/api && npm run build -w @opennjob/extension && npm run build -w @opennjob/web && npm run build -w @jnn/core",
-    "typecheck": "npm run typecheck -w @opennjob/core && npm run typecheck -w @opennjob/api && npm run typecheck -w @opennjob/extension && npm run typecheck -w @opennjob/web && npm run typecheck -w @jnn/core",
+    "build": "npm run build -w @opennjob/core && npm run build -w @opennjob/api && npm run build -w @opennjob/extension && npm run build -w @opennjob/web && npm run build -w @jnn/core && npm run build -w @jnn/api",
+    "typecheck": "npm run typecheck -w @opennjob/core && npm run typecheck -w @opennjob/api && npm run typecheck -w @opennjob/extension && npm run typecheck -w @opennjob/web && npm run typecheck -w @jnn/core && npm run typecheck -w @jnn/api",
     "test": "vitest run",
     "test:pg": "bash scripts/test-with-postgres.sh",
     "test:e2e": "npm run build && playwright test",
