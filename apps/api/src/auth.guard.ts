@@ -2,8 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { HttpException, Inject, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { passwordVersion, verifyAccessToken, verifyAdminToken } from './auth';
-import type { Admin } from '@opennjob/core';
+import { passwordVersion, verifyAccessToken, verifyAdminToken, verifyEmployerToken } from './auth';
+import type { Admin, Employer } from '@opennjob/core';
 import type { Limiter } from './auth';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
@@ -19,6 +19,15 @@ const IS_EMPLOYER = 'opennjob:employer';
  * candidate's token does not open employer routes.
  */
 export const EmployerRoute = () => SetMetadata(IS_EMPLOYER, true);
+
+const IS_EMPLOYER_ACCOUNT = 'opennjob:employer-account';
+/**
+ * A route of the employer-accounts realm: opened only by a full employer access token (its own
+ * audience), issued after the employer signed in. No user or admin token opens it, and an
+ * employer token opens no user, admin or operator route — the audiences differ. Distinct from
+ * @EmployerRoute() (the shared-key POST /employer/jobs for operators).
+ */
+export const EmployerAccount = () => SetMetadata(IS_EMPLOYER_ACCOUNT, true);
 
 const IS_OPERATOR = 'opennjob:operator';
 /**
@@ -41,6 +50,7 @@ interface AuthedRequest {
   body?: unknown;
   opennjobUserId?: string;
   opennjobAdminId?: string;
+  opennjobEmployerId?: string;
 }
 
 /**
@@ -57,6 +67,13 @@ export const CurrentUser = createParamDecorator((_data: unknown, context: Execut
 /** The authenticated admin's id, as put on the request by AccessTokenGuard for an @AdminRoute(). */
 export const CurrentAdmin = createParamDecorator((_data: unknown, context: ExecutionContext): string => {
   const id = context.switchToHttp().getRequest<AuthedRequest>().opennjobAdminId;
+  if (!id) throw new UnauthorizedException('Missing or invalid bearer token');
+  return id;
+});
+
+/** The authenticated employer's id, put on the request by AccessTokenGuard for an @EmployerAccount(). */
+export const CurrentEmployer = createParamDecorator((_data: unknown, context: ExecutionContext): string => {
+  const id = context.switchToHttp().getRequest<AuthedRequest>().opennjobEmployerId;
   if (!id) throw new UnauthorizedException('Missing or invalid bearer token');
   return id;
 });
@@ -91,6 +108,13 @@ export class AccessTokenGuard implements CanActivate {
       const expected = this.deps.config.employerKey ?? '';
       if (!expected) throw new UnauthorizedException('OPENNJOB_EMPLOYER_KEY is not configured on the server');
       if (!token || !timingSafeEqual(digest(token), digest(expected))) throw new UnauthorizedException('Missing or invalid bearer token');
+      return true;
+    }
+
+    if (this.reflector.getAllAndOverride<boolean>(IS_EMPLOYER_ACCOUNT, targets) === true) {
+      const employer = await this.authedEmployer(token);
+      if (!employer) throw new UnauthorizedException('Missing or invalid bearer token');
+      request.opennjobEmployerId = employer.id;
       return true;
     }
 
@@ -149,6 +173,23 @@ export class AccessTokenGuard implements CanActivate {
     if (!admin || !admin.mfaEnabled) return undefined;
     if (check.pwv !== passwordVersion(admin.passwordHash)) return undefined;
     return admin;
+  }
+
+  /**
+   * Resolves a bearer token to a signed-in employer, or undefined. A full employer access token
+   * only (its own audience), whose employer still exists and whose password has not changed since
+   * the token was issued. Returns undefined when the employer-accounts feature is off.
+   */
+  private async authedEmployer(token: string | undefined): Promise<Employer | undefined> {
+    if (!this.deps.config.employerAccountsEnabled) return undefined;
+    const secret = this.deps.config.jwtSecret;
+    if (!token || !secret) return undefined;
+    const check = verifyEmployerToken('access', token, secret, this.deps.clock());
+    if (!check.ok) return undefined;
+    const employer = await this.deps.repository.getEmployerById(check.employerId);
+    if (!employer) return undefined;
+    if (check.pwv !== passwordVersion(employer.passwordHash)) return undefined;
+    return employer;
   }
 }
 

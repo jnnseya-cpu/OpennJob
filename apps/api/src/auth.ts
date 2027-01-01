@@ -116,6 +116,39 @@ export function verifyAdminToken(kind: AdminTokenKind, token: string, secret: st
   }
 }
 
+// ----- employer tokens ---------------------------------------------------------------
+
+/**
+ * Employer tokens live in their own audience, separate from users and admins: one realm's token
+ * never opens another's routes, because verification checks the audience. Two kinds:
+ *  - 'access':       the full employer token, issued on login.
+ *  - 'verify-email': a stateless signed token e-mailed to confirm the address (no token table).
+ */
+export type EmployerTokenKind = 'access' | 'verify-email';
+const EMPLOYER_AUDIENCE: Record<EmployerTokenKind, string> = {
+  access: 'opennjob-employer',
+  'verify-email': 'opennjob-employer-verify',
+};
+
+export function signEmployerToken(kind: EmployerTokenKind, employerId: string, secret: string, ttlSeconds: number, now: Date, pwv: string): AccessToken {
+  if (!secret) throw new Error('OPENNJOB_JWT_SECRET is not configured on the server');
+  const iat = Math.floor(now.getTime() / 1000);
+  const accessToken = jwt.sign({ sub: employerId, iat, exp: iat + ttlSeconds, pwv }, secret, { algorithm: 'HS256', issuer: ISSUER, audience: EMPLOYER_AUDIENCE[kind] });
+  return { accessToken, tokenType: 'Bearer', expiresIn: ttlSeconds, expiresAt: new Date((iat + ttlSeconds) * 1000).toISOString() };
+}
+
+export type EmployerTokenCheck = { ok: true; employerId: string; pwv?: string } | { ok: false; reason: 'expired' | 'invalid' };
+
+export function verifyEmployerToken(kind: EmployerTokenKind, token: string, secret: string, now: Date): EmployerTokenCheck {
+  try {
+    const payload = jwt.verify(token, secret, { algorithms: ['HS256'], issuer: ISSUER, audience: EMPLOYER_AUDIENCE[kind], clockTimestamp: Math.floor(now.getTime() / 1000) });
+    if (typeof payload === 'string' || typeof payload.sub !== 'string' || !payload.sub) return { ok: false, reason: 'invalid' };
+    return { ok: true, employerId: payload.sub, ...(typeof payload.pwv === 'string' ? { pwv: payload.pwv } : {}) };
+  } catch (err) {
+    return { ok: false, reason: err instanceof jwt.TokenExpiredError ? 'expired' : 'invalid' };
+  }
+}
+
 // ----- rate limiting -----------------------------------------------------------------
 
 export interface Limiter {

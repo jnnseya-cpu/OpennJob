@@ -116,6 +116,14 @@ const ROUTES = [
   'DELETE /career/watchlist/:id',
   'POST /career/watchlist/:id/signal',
   'POST /employer/jobs',
+  'POST /employer/auth/register',
+  'POST /employer/auth/login',
+  'POST /employer/auth/verify-email',
+  'GET /employer/packages',
+  'GET /employer/me',
+  'POST /employer/me/free-post',
+  'POST /employer/me/checkout',
+  'POST /employer/me/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
   'POST /notifications/read',
@@ -135,7 +143,9 @@ const ROUTES = [
 /** Routes that carry no user data and take no user token. */
 const NOT_USER_SCOPED = ['GET /auth/versions', 'GET /health', 'GET /health/version', 'GET /interview/questions', 'POST /auth/login', 'POST /auth/refresh', 'POST /auth/logout', 'POST /auth/register', 'POST /employer/jobs',
   'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id', 'POST /operator/credit',
-  'POST /admin/auth/login', 'POST /admin/auth/mfa', 'POST /admin/auth/enroll', 'POST /billing/stripe/webhook'];
+  'POST /admin/auth/login', 'POST /admin/auth/mfa', 'POST /admin/auth/enroll', 'POST /billing/stripe/webhook',
+  // The employer-accounts realm is a separate identity (its own token audience), not candidate data.
+  'POST /employer/auth/register', 'POST /employer/auth/login', 'POST /employer/auth/verify-email', 'GET /employer/packages', 'GET /employer/me', 'POST /employer/me/free-post', 'POST /employer/me/checkout', 'POST /employer/me/jobs'];
 
 const B_ID = 'user-b';
 /** Fictional. A site manager, so B's matches differ from A's (a nurse). */

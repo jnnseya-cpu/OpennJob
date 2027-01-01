@@ -33,6 +33,8 @@ export function testConfig(overrides: Partial<OpennJobConfig> = {}): OpennJobCon
     authRateLimitWindowMs: 60_000,
     corsOrigins: [],
     registrationAllowlist: [],
+    employerAccountsEnabled: false,
+    employerVatPercent: 0,
     corsAllowAnyExtension: true,
     bodyLimit: '256kb',
     llmCriteria: false,

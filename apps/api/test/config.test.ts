@@ -18,6 +18,8 @@ describe('loadConfig', () => {
       authRateLimitWindowMs: 900_000,
       corsOrigins: [],
       registrationAllowlist: [],
+      employerAccountsEnabled: false,
+      employerVatPercent: 0,
       corsAllowAnyExtension: true,
       bodyLimit: '256kb',
       llmCriteria: false,
