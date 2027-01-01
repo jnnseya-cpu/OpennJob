@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balanceOf, DEFAULT_BILLING_MARKUP, formatMinor, priceTokens, priceAcus } from '../src/billing';
+import { balanceOf, DEFAULT_BILLING_MARKUP, formatMinor, priceTokens, priceAcus, welcomeGrantsDue, welcomeGrantReference, topUpCreditMinor, TOP_UP_TIERS } from '../src/billing';
 import { computeAcu } from '../src/usage';
 import type { CreditEntry, RateCard } from '../src/billing';
 
@@ -69,5 +69,55 @@ describe('formatMinor', () => {
     expect(formatMinor(5, 'GBP')).toBe('0.05 GBP');
     expect(formatMinor(-250, 'GBP')).toBe('-2.50 GBP');
     expect(formatMinor(0, 'USD')).toBe('0.00 USD');
+  });
+});
+
+describe('welcomeGrantsDue (free account: £1 a month for 3 months)', () => {
+  const AMOUNT = 100; // £1 in pence
+  it('grants the first month at account creation', () => {
+    const due = welcomeGrantsDue('2027-01-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 3, AMOUNT, []);
+    expect(due).toEqual([{ reference: 'welcome-1', amountMinor: 100 }]);
+  });
+  it('backfills months that have started but were not yet granted, capped at the number of months', () => {
+    // Created Jan, now March: months 1, 2 and 3 are all due.
+    const due = welcomeGrantsDue('2027-01-10T00:00:00.000Z', '2027-03-02T00:00:00.000Z', 3, AMOUNT, []);
+    expect(due.map((d) => d.reference)).toEqual(['welcome-1', 'welcome-2', 'welcome-3']);
+  });
+  it('never grants more than the configured number of months', () => {
+    const due = welcomeGrantsDue('2026-01-01T00:00:00.000Z', '2027-06-01T00:00:00.000Z', 3, AMOUNT, []);
+    expect(due.map((d) => d.reference)).toEqual(['welcome-1', 'welcome-2', 'welcome-3']);
+  });
+  it('is idempotent: skips months already on the ledger', () => {
+    const due = welcomeGrantsDue('2027-01-01T00:00:00.000Z', '2027-02-05T00:00:00.000Z', 3, AMOUNT, ['welcome-1']);
+    expect(due.map((d) => d.reference)).toEqual(['welcome-2']);
+    expect(welcomeGrantsDue('2027-01-01T00:00:00.000Z', '2027-02-05T00:00:00.000Z', 3, AMOUNT, ['welcome-1', 'welcome-2'])).toEqual([]);
+  });
+  it('grants nothing when the amount or month count is zero, or the clock is before creation', () => {
+    expect(welcomeGrantsDue('2027-01-01T00:00:00.000Z', '2027-02-01T00:00:00.000Z', 3, 0, [])).toEqual([]);
+    expect(welcomeGrantsDue('2027-01-01T00:00:00.000Z', '2027-02-01T00:00:00.000Z', 0, AMOUNT, [])).toEqual([]);
+    expect(welcomeGrantsDue('2027-03-01T00:00:00.000Z', '2027-01-01T00:00:00.000Z', 3, AMOUNT, [])).toEqual([]);
+  });
+  it('names each monthly reference', () => {
+    expect(welcomeGrantReference(2)).toBe('welcome-2');
+  });
+});
+
+describe('topUpCreditMinor (top-up tiers: £10/£20/£30 with bonus ACUs)', () => {
+  it('grants exactly what was paid for the £10 tier (no bonus)', () => {
+    expect(topUpCreditMinor(1000)).toBe(1000);
+  });
+  it('adds 10% for £20 and 20% for £30', () => {
+    expect(topUpCreditMinor(2000)).toBe(2200);
+    expect(topUpCreditMinor(3000)).toBe(3600);
+  });
+  it('grants exactly what was paid when the amount matches no tier', () => {
+    expect(topUpCreditMinor(1500)).toBe(1500);
+  });
+  it('grants nothing for a non-positive amount', () => {
+    expect(topUpCreditMinor(0)).toBe(0);
+    expect(topUpCreditMinor(-5)).toBe(0);
+  });
+  it('exposes the three tiers', () => {
+    expect(TOP_UP_TIERS.map((t) => t.payMinor)).toEqual([1000, 2000, 3000]);
   });
 });

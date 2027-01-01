@@ -34,6 +34,9 @@ import {
   priceTokens,
   priceAcus,
   computeAcu,
+  welcomeGrantsDue,
+  topUpCreditMinor,
+  TOP_UP_TIERS,
   normaliseJob,
   nmcPinOf,
   preferencesOf,
@@ -172,8 +175,40 @@ export class OpennJobService {
   private async noAiReason(userId: string): Promise<'llm-ceiling' | 'no-credit' | undefined> {
     if (!this.deps.llm) return undefined;
     if (await this.llmCeilingReached(userId)) return 'llm-ceiling';
-    if (this.deps.config.rateCard && (await this.deps.repository.creditBalanceMinor(userId)) <= 0) return 'no-credit';
+    if (this.deps.config.rateCard) {
+      await this.ensureWelcomeCredit(userId);
+      if ((await this.deps.repository.creditBalanceMinor(userId)) <= 0) return 'no-credit';
+    }
     return undefined;
+  }
+
+  /**
+   * Grant the free-account welcome credit the person is due and has not yet received: the owner's
+   * offer of `welcomeCreditMinor` each calendar month for the first `welcomeCreditMonths` months
+   * after the account was created (default £1 a month for 3 months). Idempotent: each monthly grant
+   * carries a fixed reference (`welcome-1`..) and is written once. Only runs when billing is on.
+   */
+  private async ensureWelcomeCredit(userId: string): Promise<void> {
+    const rateCard = this.deps.config.rateCard;
+    const amountMinor = this.deps.config.welcomeCreditMinor ?? 0;
+    const months = this.deps.config.welcomeCreditMonths ?? 0;
+    if (!rateCard || amountMinor <= 0 || months <= 0) return;
+    const user = await this.deps.repository.getUserById(userId);
+    if (!user) return;
+    const ledger = await this.deps.repository.listCreditEntries(userId);
+    const granted = ledger.filter((e) => e.kind === 'grant').map((e) => e.reference).filter((r): r is string => !!r);
+    const due = welcomeGrantsDue(user.createdAt, this.deps.clock().toISOString(), months, amountMinor, granted);
+    for (const grant of due) {
+      await this.deps.repository.appendCreditEntry({
+        id: this.deps.newId(),
+        userId,
+        at: this.deps.clock().toISOString(),
+        kind: 'grant',
+        amountMinor: grant.amountMinor,
+        currency: rateCard.currency,
+        reference: grant.reference,
+      });
+    }
   }
 
   // ----- profile & passport ---------------------------------------------------------
@@ -1139,6 +1174,7 @@ export class OpennJobService {
   /** The person's credit balance, recent ledger and whether charging is on (a rate card is set). */
   async billing(userId: string) {
     const rateCard = this.deps.config.rateCard;
+    await this.ensureWelcomeCredit(userId);
     const [balanceMinor, entries] = await Promise.all([
       this.deps.repository.creditBalanceMinor(userId),
       this.deps.repository.listCreditEntries(userId, 100),
@@ -1151,6 +1187,16 @@ export class OpennJobService {
       // Price per ACU (1,000 tokens) in minor units, when usage is charged per ACU (£1 = 100 ACU is
       // 1). null when usage is priced by provider tokens instead. Lets the UI show an ACU balance.
       acuPriceMinor: rateCard?.acuPriceMinor ?? null,
+      // The top-up tiers to offer (£10/£20/£30), each with the credit it grants (bonus ACUs on the
+      // larger ones) so the UI can show "1,000 / 2,200 / 3,600 ACU". Empty when charging is off.
+      topUpTiers:
+        rateCard !== undefined
+          ? TOP_UP_TIERS.map((t) => {
+              const creditMinor = topUpCreditMinor(t.payMinor);
+              const acus = rateCard.acuPriceMinor && rateCard.acuPriceMinor > 0 ? Math.floor(creditMinor / rateCard.acuPriceMinor) : null;
+              return { payMinor: t.payMinor, bonusPercent: t.bonusPercent, creditMinor, acus };
+            })
+          : [],
       balanceMinor,
       entries,
     };
@@ -1165,7 +1211,13 @@ export class OpennJobService {
     if (!this.deps.payments) {
       return { available: false as const, providers: ['stripe', 'bitripay', 'koda'] as const, message: 'Paying to top up is not available yet. Your credit is added by the operator for now.' };
     }
-    const started = await this.deps.payments.beginTopUp({ userId, amountMinor: input.amountMinor, currency: this.deps.config.rateCard?.currency ?? 'GBP' });
+    const creditMinor = topUpCreditMinor(input.amountMinor);
+    const started = await this.deps.payments.beginTopUp({
+      userId,
+      amountMinor: input.amountMinor,
+      creditMinor,
+      currency: this.deps.config.rateCard?.currency ?? 'GBP',
+    });
     return { available: true as const, provider: this.deps.payments.provider, ...started };
   }
 

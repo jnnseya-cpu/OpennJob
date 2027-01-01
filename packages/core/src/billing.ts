@@ -55,6 +55,69 @@ export function priceTokens(inputTokens: number, outputTokens: number, card: Rat
   return priced > 0 ? Math.ceil(priced) : 0;
 }
 
+/** The ledger reference of the nth monthly welcome grant (1-based), e.g. `welcome-1`. */
+export function welcomeGrantReference(monthNumber: number): string {
+  return `welcome-${monthNumber}`;
+}
+
+/**
+ * The monthly welcome grants a free account is due but has not yet received: `amountMinor` of credit
+ * each calendar month for the first `months` months after the account was created (the owner's offer
+ * is £1 a month for 3 months). Returns one entry per month that has started and is not already in
+ * `granted`, capped at `months`. Pure and idempotent: pass the references already on the ledger.
+ */
+export function welcomeGrantsDue(
+  createdAtISO: string,
+  nowISO: string,
+  months: number,
+  amountMinor: number,
+  granted: Iterable<string>,
+): { reference: string; amountMinor: number }[] {
+  if (!Number.isFinite(amountMinor) || amountMinor <= 0 || !Number.isFinite(months) || months <= 0) return [];
+  const created = new Date(createdAtISO);
+  const now = new Date(nowISO);
+  if (Number.isNaN(created.getTime()) || Number.isNaN(now.getTime())) return [];
+  const monthsElapsed = (now.getUTCFullYear() - created.getUTCFullYear()) * 12 + (now.getUTCMonth() - created.getUTCMonth());
+  if (monthsElapsed < 0) return [];
+  const highest = Math.min(monthsElapsed, months - 1); // 0-based index of the most recent month due
+  const have = new Set(granted);
+  const due: { reference: string; amountMinor: number }[] = [];
+  for (let m = 0; m <= highest; m += 1) {
+    const reference = welcomeGrantReference(m + 1);
+    if (!have.has(reference)) due.push({ reference, amountMinor });
+  }
+  return due;
+}
+
+/**
+ * The top-up tiers the person chooses from. `payMinor` is the headline price (the processing fee is
+ * added on top at checkout); `bonusPercent` is extra credit (ACUs) on top of the base, the owner's
+ * offer: £10 = 1000 ACU (no bonus), £20 = 10% more, £30 = 20% more. Credit is granted in minor units
+ * and, at the £1 = 100 ACU price, 1p of credit is 1 ACU, so 10% more credit is 10% more ACUs.
+ */
+export interface TopUpTier {
+  payMinor: number;
+  bonusPercent: number;
+}
+
+export const TOP_UP_TIERS: readonly TopUpTier[] = [
+  { payMinor: 1000, bonusPercent: 0 },
+  { payMinor: 2000, bonusPercent: 10 },
+  { payMinor: 3000, bonusPercent: 20 },
+];
+
+/**
+ * The credit (minor units) a top-up of `payMinor` grants: the amount paid plus the bonus of the
+ * matching tier. A payment that matches no tier grants exactly what was paid (no bonus). Never less
+ * than the amount paid.
+ */
+export function topUpCreditMinor(payMinor: number, tiers: readonly TopUpTier[] = TOP_UP_TIERS): number {
+  if (!Number.isFinite(payMinor) || payMinor <= 0) return 0;
+  const tier = tiers.find((t) => t.payMinor === payMinor);
+  const bonus = tier && tier.bonusPercent > 0 ? tier.bonusPercent : 0;
+  return Math.round(payMinor * (1 + bonus / 100));
+}
+
 export type CreditEntryKind = 'grant' | 'topup' | 'usage' | 'refund' | 'adjustment';
 
 /**
@@ -107,8 +170,14 @@ export function formatMinor(amountMinor: number, currency: string): string {
  */
 export interface PaymentGatewayPort {
   readonly provider: 'stripe' | 'bitripay' | 'koda';
-  /** Begin a top-up; returns where to send the person to pay and a reference to reconcile. */
-  beginTopUp(input: { userId: string; amountMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }>;
+  /**
+   * Begin a top-up; returns where to send the person to pay and a reference to reconcile.
+   * `amountMinor` is what the person pays (the fee pass-through is added on top); `creditMinor` is
+   * the credit to grant on settlement — equal to `amountMinor` for a plain top-up, more when a tier
+   * carries bonus ACUs (`topUpCreditMinor`). The gateway charges for `amountMinor` (+ fee) and
+   * records `creditMinor` so the webhook credits the bonus-adjusted amount.
+   */
+  beginTopUp(input: { userId: string; amountMinor: number; creditMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }>;
   /**
    * Confirm a gateway callback (webhook) is genuine and settled. `payload` is the provider's raw
    * signed notification. On a genuine, paid top-up it returns whom to credit, how much, and a

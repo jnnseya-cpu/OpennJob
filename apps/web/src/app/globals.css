@@ -78,6 +78,7 @@ button.chip { cursor: pointer; padding: 5px 12px; }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.ghost { background: none; color: var(--muted); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.topups { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Profile photo and cover banner, and the avatar shown on the dashboard. */
 .profile-banner { position: relative; margin-bottom: 34px; }
 .profile-cover { display: block; width: 100%; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }

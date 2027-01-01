@@ -95,10 +95,12 @@ export class StripeGateway implements PaymentGatewayPort {
     return Math.ceil((creditMinor + this.feeFixedMinor) / (1 - this.feePercent / 100));
   }
 
-  async beginTopUp(input: { userId: string; amountMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }> {
-    // The person receives `amountMinor` of credit; the processing fee is added on top at the till.
-    const creditMinor = input.amountMinor;
-    const chargeMinor = this.grossUp(creditMinor);
+  async beginTopUp(input: { userId: string; amountMinor: number; creditMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }> {
+    // The person pays `amountMinor` (the headline price) and the processing fee is added on top at
+    // the till; on settlement they receive `creditMinor` of credit — the same as the pay for a plain
+    // top-up, more when the chosen tier carries bonus ACUs.
+    const creditMinor = Number.isInteger(input.creditMinor) && input.creditMinor > 0 ? input.creditMinor : input.amountMinor;
+    const chargeMinor = this.grossUp(input.amountMinor);
     const params = new URLSearchParams();
     params.set('mode', 'payment');
     params.set('success_url', `${this.appUrl}/account?topup=success`);
@@ -109,7 +111,7 @@ export class StripeGateway implements PaymentGatewayPort {
     params.set('line_items[0][quantity]', '1');
     params.set('line_items[0][price_data][currency]', input.currency.toLowerCase());
     params.set('line_items[0][price_data][unit_amount]', String(chargeMinor));
-    params.set('line_items[0][price_data][product_data][name]', chargeMinor > creditMinor ? 'OpennJob credit (incl. payment fee)' : 'OpennJob credit');
+    params.set('line_items[0][price_data][product_data][name]', chargeMinor > input.amountMinor ? 'OpennJob credit (incl. payment fee)' : 'OpennJob credit');
 
     const res = await this.fetchImpl(STRIPE_API, {
       method: 'POST',

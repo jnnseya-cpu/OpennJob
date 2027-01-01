@@ -39,7 +39,7 @@ describe('StripeGateway.beginTopUp', () => {
   it('opens a Checkout Session for the amount and returns its id and url', async () => {
     const captured: { url?: string; body?: string; auth?: string } = {};
     const g = gateway(fakeFetch({ body: { id: 'cs_test_123', url: 'https://checkout.stripe.com/c/pay/cs_test_123' } }, captured));
-    const out = await g.beginTopUp({ userId: 'user-7', amountMinor: 2500, currency: 'GBP' });
+    const out = await g.beginTopUp({ userId: 'user-7', amountMinor: 2500, creditMinor: 2500, currency: 'GBP' });
 
     expect(out).toEqual({ reference: 'cs_test_123', redirectUrl: 'https://checkout.stripe.com/c/pay/cs_test_123' });
     expect(captured.url).toBe('https://api.stripe.com/v1/checkout/sessions');
@@ -57,12 +57,12 @@ describe('StripeGateway.beginTopUp', () => {
 
   it('throws when Stripe rejects the request', async () => {
     const g = gateway(fakeFetch({ ok: false, status: 402 }));
-    await expect(g.beginTopUp({ userId: 'u', amountMinor: 1000, currency: 'GBP' })).rejects.toThrow(/checkout session/i);
+    await expect(g.beginTopUp({ userId: 'u', amountMinor: 1000, creditMinor: 1000, currency: 'GBP' })).rejects.toThrow(/checkout session/i);
   });
 
   it('throws when the session has no redirect URL', async () => {
     const g = gateway(fakeFetch({ body: { id: 'cs_1', url: null } }));
-    await expect(g.beginTopUp({ userId: 'u', amountMinor: 1000, currency: 'GBP' })).rejects.toThrow(/redirect URL/i);
+    await expect(g.beginTopUp({ userId: 'u', amountMinor: 1000, creditMinor: 1000, currency: 'GBP' })).rejects.toThrow(/redirect URL/i);
   });
 
   it('passes the processing fee on to the person: charges more than the credit, records the credit', async () => {
@@ -71,11 +71,20 @@ describe('StripeGateway.beginTopUp', () => {
       secretKey: 'sk_test', webhookSecret: WEBHOOK_SECRET, appUrl: 'https://opennjob.example', now: () => NOW_MS,
       feePercent: 1.5, feeFixedMinor: 20, fetch: fakeFetch({ body: { id: 'cs_fee', url: 'https://checkout.stripe.com/cs_fee' } }, captured),
     });
-    await g.beginTopUp({ userId: 'u', amountMinor: 1000, currency: 'GBP' }); // wants £10 credit
+    await g.beginTopUp({ userId: 'u', amountMinor: 1000, creditMinor: 1000, currency: 'GBP' }); // wants £10 credit
     const params = new URLSearchParams(captured.body);
     // charge = ceil((1000 + 20) / (1 - 0.015)) = ceil(1035.53) = 1036 pence (> 1000 credit).
     expect(params.get('line_items[0][price_data][unit_amount]')).toBe('1036');
     expect(params.get('metadata[creditMinor]')).toBe('1000');
+  });
+
+  it('charges the pay amount and records bonus credit for a tier with bonus ACUs', async () => {
+    const captured: { body?: string } = {};
+    const g = gateway(fakeFetch({ body: { id: 'cs_bonus', url: 'https://checkout.stripe.com/cs_bonus' } }, captured));
+    await g.beginTopUp({ userId: 'u', amountMinor: 2000, creditMinor: 2200, currency: 'GBP' }); // £20 pays, +10% credit
+    const params = new URLSearchParams(captured.body);
+    expect(params.get('line_items[0][price_data][unit_amount]')).toBe('2000'); // charged the £20 (no fee here)
+    expect(params.get('metadata[creditMinor]')).toBe('2200'); // credited 2,200 ACU
   });
 });
 
