@@ -275,4 +275,28 @@ describe('career campaign foundation', () => {
     expect(room.prep.starBank.length).toBe(1);
     expect(room.prep.questionsForEmployer.length).toBe(3);
   });
+
+  it('JH-09/JH-T27: produces a downloadable application pack with selectable text, a safe name and a hash', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201);
+
+    const pack = (await t.api.get(`/career/opportunities/${opp.id}/pack`).expect(200)).body as { fileName: string; contentHash: string; text: string; assets: { name: string; contentType: string; base64: string }[] };
+    expect(pack.fileName).toMatch(/^opennjob-application-[a-z0-9-]+\.txt$/);
+    expect(pack.contentHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(pack.text).toContain('OPENNJOB APPLICATION PACK');
+    expect(pack.text).toContain('DECLARATIONS ONLY YOU ANSWER');
+    // The CV PDF is always attached; it is a real PDF.
+    const cv = pack.assets.find((a) => a.name.endsWith('-cv.pdf'));
+    expect(cv?.contentType).toBe('application/pdf');
+    expect(Buffer.from(cv?.base64 ?? '', 'base64').subarray(0, 5).toString('latin1')).toBe('%PDF-');
+
+    // The pack is the same for identical inputs (deterministic hash).
+    const again = (await t.api.get(`/career/opportunities/${opp.id}/pack`).expect(200)).body as { contentHash: string };
+    expect(again.contentHash).toBe(pack.contentHash);
+  });
 });

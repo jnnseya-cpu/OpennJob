@@ -4,9 +4,14 @@ import {
   MAX_FOLLOWUPS,
   FOLLOWUP_SEQUENCE,
   addWorkingDays,
+  buildApplicationPack,
   buildPositioning,
   canonicalOpportunityKey,
   compareOffers,
+  coverLetterFileName,
+  coverLetterPdf,
+  coverLetterText,
+  cvPdf,
   deriveFreshness,
   diagnoseCampaign,
   documentAlignment,
@@ -34,6 +39,7 @@ import type {
   CvRevision,
   EvidenceClaim,
   InterviewPrepPack,
+  Job,
   MilestoneType,
   OpportunityQualification,
   OpportunityRecord,
@@ -729,6 +735,63 @@ export class CareerService {
       snapshotText: opp.snapshot.description,
     });
     return { opportunityId: opp.id, jobId: opp.jobId, applicationId: link?.applicationId ?? null, alignment: documentAlignment(match), intelligence };
+  }
+
+  /**
+   * JH-09 / JH-T27 — a downloadable application pack for one opportunity. Selectable plain text plus
+   * the CV and (when prepared) the cover letter as PDFs, a content hash and a path-safe file name.
+   * User-scoped: getOpportunity rejects another user's id, so there is no cross-user download.
+   */
+  async applicationPack(userId: string, opportunityId: string) {
+    this.ensureEnabled();
+    const opp = await this.getOpportunity(userId, opportunityId);
+    const profile = await this.deps.repository.getProfile(userId);
+    if (!profile) throw new BadRequestException('Add your CV first');
+    const link = await this.deps.repository.findApplicationLinkByOpportunity(userId, opportunityId);
+    const application = link?.applicationId ? await this.deps.repository.getApplication(userId, link.applicationId) : undefined;
+    const cvText = application?.tailoredCv || profile.cvText;
+    const statement = application?.statement;
+
+    // Align only when the opportunity is linked to a catalogue vacancy (same rule as the studio).
+    let alignment: AlignmentReport | undefined;
+    let job: Job | undefined;
+    if (opp.jobId) {
+      job = await this.deps.repository.getJob(opp.jobId);
+      if (job) {
+        const passport = (await this.deps.repository.getPassport(userId)) ?? ({ rightToWorkConfirmed: false, training: [], referees: [] } as Passport);
+        alignment = documentAlignment(matchJob(job, profile.cvText, passport, preferencesOf(profile)));
+      }
+    }
+
+    const latestRevision = (await this.deps.repository.listCvRevisions(userId))[0];
+    const pack = buildApplicationPack({
+      opportunityId: opp.id,
+      title: opp.title,
+      employer: opp.employer,
+      ...(opp.location ? { location: opp.location } : {}),
+      ...(opp.sourceRef ? { source: opp.sourceRef } : {}),
+      cvText,
+      ...(statement ? { statement } : {}),
+      ...(alignment ? { alignment } : {}),
+      generatedAt: this.now(),
+      revision: latestRevision?.contentHash ?? 'cv-unversioned',
+    });
+    const contentHash = this.hash(pack.text);
+
+    // PDF assets, base64-encoded; reuse the existing renderers. The cover letter needs a job + statement.
+    const assets: { name: string; contentType: string; base64: string }[] = [
+      { name: `${pack.fileName}-cv.pdf`, contentType: 'application/pdf', base64: Buffer.from(cvPdf(cvText)).toString('base64') },
+    ];
+    if (statement && (job || opp.jobId)) {
+      const letterJob = { title: job?.title ?? opp.title, employer: job?.employer ?? opp.employer };
+      assets.push({
+        name: coverLetterFileName(profile),
+        contentType: 'application/pdf',
+        base64: Buffer.from(coverLetterPdf(coverLetterText(statement, profile, letterJob, new Date(this.now())))).toString('base64'),
+      });
+    }
+
+    return { opportunityId: opp.id, applicationId: link?.applicationId ?? null, fileName: `${pack.fileName}.txt`, contentHash, revision: pack.revision, text: pack.text, assets };
   }
 
   // ----- JH-14 outcome intelligence (deterministic; computed from the candidate's own data) ---

@@ -204,6 +204,12 @@ export class CareerController {
     return this.service.plan(userId);
   }
 
+  // JH-09 downloadable application pack
+  @Get('opportunities/:id/pack')
+  applicationPack(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.applicationPack(userId, id);
+  }
+
   // JH-14 outcome diagnosis
   @Get('diagnostics')
   diagnostics(@CurrentUser() userId: string) {

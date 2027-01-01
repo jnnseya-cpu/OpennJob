@@ -90,6 +90,7 @@ const ROUTES = [
   'GET /career/opportunities/:id/duplicates',
   'GET /career/opportunities/:id/qualify',
   'GET /career/opportunities/:id/studio',
+  'GET /career/opportunities/:id/pack',
   'POST /career/opportunities/:id/pursue',
   'GET /career/application-links',
   'POST /career/application-links/:id/milestone',
@@ -434,6 +435,7 @@ for (const backend of BACKENDS) {
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/duplicates`).expect(404);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/qualify`).expect(404);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/studio`).expect(404);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}/pack`).expect(404);
       // B's positioning is built from B's own data only.
       expect((await b.get('/career/positioning').expect(200)).body.tracks).toEqual([]);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/interview`).expect(404);
