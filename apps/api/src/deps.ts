@@ -26,6 +26,7 @@ import {
 import type { Clock, EventBus, FetchLike, JobSourceAdapter, LlmPort, Repository, SearchSource, UsageMeter } from '@opennjob/core';
 import { cipherFromEnv, parseDataKey } from './crypto';
 import { StripeGateway } from './stripe';
+import type { EmployerPaymentGateway } from './stripe';
 import { consoleJsonLogger } from './logging';
 import type { Logger } from './logging';
 import { PostgresRepository, PostgresUsageMeter, createPool } from './postgres';
@@ -74,6 +75,17 @@ export interface OpennJobConfig {
    * route is closed. Employer posting is optional; nothing else depends on it.
    */
   employerKey?: string;
+  /**
+   * Whether the employer-accounts feature (employers register, buy job-posting packages and post
+   * jobs) is on. Gated by OPENNJOB_EMPLOYER_ACCOUNTS_ENABLED; off by default. When off, every
+   * employer-account route answers 404 and no employer token is accepted.
+   */
+  employerAccountsEnabled: boolean;
+  /**
+   * VAT rate (percent) added to employer package prices at checkout. Default 0 (off) — the owner is
+   * not VAT-registered, so no VAT is charged. Set OPENNJOB_EMPLOYER_VAT_PERCENT only once registered.
+   */
+  employerVatPercent: number;
   /**
    * Bearer key for the operator routes (OPENNJOB_OPERATOR_KEY): pause the agent for
    * everyone, enable an application system after its supervised test. Absent = closed.
@@ -196,6 +208,12 @@ export interface OpennJobDeps {
    * deliberately a port with no wired implementation yet (owner request, gateways to follow).
    */
   payments?: PaymentGatewayPort;
+  /**
+   * Payment gateway for employer job-posting package purchases. Set to the same Stripe instance as
+   * `payments` when Stripe is configured; undefined when no gateway is connected, so employers can
+   * still receive their free post and operator grants but cannot buy a package in-app.
+   */
+  employerPayments?: EmployerPaymentGateway;
   /** Releases what the bundle holds open (the database pool). Called on shutdown. */
   close?: () => Promise<void>;
 }
@@ -241,6 +259,11 @@ export function loadConfig(env: Env): OpennJobConfig {
     authRateLimitWindowMs: int(env.OPENNJOB_AUTH_RATE_LIMIT_WINDOW_SECONDS, 900, 1, 86_400) * 1000,
     corsOrigins: list(env.OPENNJOB_CORS_ORIGINS).map((o) => o.replace(/\/+$/, '')),
     registrationAllowlist: list(env.OPENNJOB_REGISTRATION_ALLOWLIST).map((e) => e.toLowerCase()),
+    employerAccountsEnabled: flag(env.OPENNJOB_EMPLOYER_ACCOUNTS_ENABLED),
+    employerVatPercent: (() => {
+      const v = Number.parseFloat((env.OPENNJOB_EMPLOYER_VAT_PERCENT ?? '').trim());
+      return Number.isFinite(v) && v >= 0 && v < 100 ? v : 0;
+    })(),
     corsAllowAnyExtension: allowAnyExtension ? flag(allowAnyExtension) : !isProduction(env),
     bodyLimit: /^\d{1,6}(b|kb|mb)$/i.test((env.OPENNJOB_BODY_LIMIT ?? '').trim()) ? (env.OPENNJOB_BODY_LIMIT as string).trim().toLowerCase() : '256kb',
     llmCriteria: flag(env.OPENNJOB_LLM_CRITERIA),
@@ -516,7 +539,9 @@ export function createDefaultDeps(env: Env = process.env, fetchFn: FetchLike = t
       const feePercentRaw = Number((env.OPENNJOB_STRIPE_FEE_PERCENT ?? '').trim());
       const feePercent = Number.isFinite(feePercentRaw) && feePercentRaw >= 0 && feePercentRaw < 100 ? feePercentRaw : 0;
       const feeFixedMinor = int(env.OPENNJOB_STRIPE_FEE_FIXED_MINOR, 0, 0, 1_000_000);
-      deps.payments = new StripeGateway({ secretKey: stripeKey, webhookSecret: stripeWebhookSecret, appUrl: stripeAppUrl, feePercent, feeFixedMinor });
+      const stripe = new StripeGateway({ secretKey: stripeKey, webhookSecret: stripeWebhookSecret, appUrl: stripeAppUrl, feePercent, feeFixedMinor });
+      deps.payments = stripe;
+      deps.employerPayments = stripe; // the same instance settles employer package purchases
     } else {
       logger.warn({ msg: 'Stripe keys are set but OPENNJOB_APP_URL is not an absolute URL: top-ups stay operator-only.' });
     }

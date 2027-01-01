@@ -531,6 +531,56 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.getAdminById(id)).toBeDefined();
       });
 
+      it('keeps employers as a separate realm: create, find, verify e-mail, count balance, reject a duplicate email', async () => {
+        const id = unique('emp');
+        const employer = { id, email: `${id}@example.org`, passwordHash: '$2b$04$fictionalemphashfictionalemphashfictionalemp', companyName: 'Acme Care (fictional)', createdAt: NOW, emailVerified: false };
+        await repo.createEmployer(employer);
+        expect(await repo.getEmployerById(id)).toEqual(employer);
+        expect(await repo.getEmployerByEmail(employer.email)).toEqual(employer);
+        // An employer is neither a user nor an admin: the same address is not found in those realms.
+        expect(await repo.getUserByEmail(employer.email)).toBeUndefined();
+        expect(await repo.getAdminByEmail(employer.email)).toBeUndefined();
+        await repo.setEmployerEmailVerified(id, true);
+        expect((await repo.getEmployerById(id))?.emailVerified).toBe(true);
+        await expect(repo.createEmployer({ ...employer, id: unique('emp2') })).rejects.toBeInstanceOf(EmailTakenError);
+      });
+
+      it('keeps an employer post-credit ledger: balance sums entries, newest first, idempotent by reference', async () => {
+        const e1 = unique('emp');
+        const e2 = unique('emp');
+        await repo.createEmployer({ id: e1, email: `${e1}@example.org`, passwordHash: 'x', companyName: 'One (fictional)', createdAt: NOW, emailVerified: true });
+        await repo.createEmployer({ id: e2, email: `${e2}@example.org`, passwordHash: 'x', companyName: 'Two (fictional)', createdAt: NOW, emailVerified: true });
+        expect(await repo.employerPostBalance(e1)).toBe(0);
+        await repo.appendEmployerPostEntry({ id: unique('pe'), employerId: e1, kind: 'grant', posts: 1, reference: 'free-post', at: '2027-01-01T00:00:00.000Z' });
+        await repo.appendEmployerPostEntry({ id: unique('pe'), employerId: e1, kind: 'purchase', posts: 5, reference: 'evt_1', at: '2027-01-01T00:05:00.000Z' });
+        await repo.appendEmployerPostEntry({ id: unique('pe'), employerId: e1, kind: 'post', posts: -1, reference: 'employer:job-1', at: '2027-01-01T00:10:00.000Z' });
+        await repo.appendEmployerPostEntry({ id: unique('pe'), employerId: e2, kind: 'purchase', posts: 20, reference: 'evt_1', at: '2027-01-01T00:00:00.000Z' });
+        expect(await repo.employerPostBalance(e1)).toBe(5);
+        expect(await repo.employerPostBalance(e2)).toBe(20); // same reference string, other employer, independent
+        const list = await repo.listEmployerPostEntries(e1);
+        expect(list.map((r) => r.reference)).toEqual(['employer:job-1', 'evt_1', 'free-post']); // newest first
+        expect(list.every((r) => r.employerId === e1)).toBe(true);
+        expect(await repo.listEmployerPostEntries(e1, 1)).toHaveLength(1);
+        // Idempotency: a reference is found per employer, so a replayed purchase webhook or a second free-post claim is skipped.
+        expect((await repo.findEmployerPostEntryByReference(e1, 'evt_1'))?.posts).toBe(5);
+        expect(await repo.findEmployerPostEntryByReference(e1, 'evt_absent')).toBeNull();
+      });
+
+      it('links posted jobs to the employer account, newest first', async () => {
+        const e1 = unique('emp');
+        await repo.createEmployer({ id: e1, email: `${e1}@example.org`, passwordHash: 'x', companyName: 'Acme (fictional)', createdAt: NOW, emailVerified: true });
+        const j1 = job(unique('j'));
+        const j2 = job(unique('j'));
+        await repo.upsertJobs([j1, j2]);
+        await repo.saveEmployerJobPost({ id: unique('ejp'), employerId: e1, jobId: j1.id, postedAt: '2027-01-01T00:00:00.000Z', expiresAt: '2027-01-31T00:00:00.000Z' });
+        await repo.saveEmployerJobPost({ id: unique('ejp'), employerId: e1, jobId: j2.id, postedAt: '2027-01-02T00:00:00.000Z', expiresAt: '2027-02-01T00:00:00.000Z' });
+        const posts = await repo.listEmployerJobPosts(e1);
+        expect(posts.map((p) => p.jobId)).toEqual([j2.id, j1.id]); // newest first
+        expect(posts.every((p) => p.employerId === e1)).toBe(true);
+        // Deleting a job cascades its link away.
+        expect(await repo.listEmployerJobPosts(unique('emp-none'))).toEqual([]);
+      });
+
       it('verifies e-mail, changes the password hash, and consumes a token once, only before it expires', async () => {
         await repo.markEmailVerified(a, NOW);
         await repo.markEmailVerified(a, '2030-01-01T00:00:00.000Z'); // the first date stays

@@ -13,6 +13,19 @@ import type { PaymentGatewayPort } from '@opennjob/core';
  * No secret is logged. The caller keys credit on the returned `reference` (the Stripe event id) so a
  * replayed webhook credits only once.
  */
+/**
+ * What the employer-accounts feature needs from a payment gateway, in OpennJob's own terms: open a
+ * checkout for a job-posting package, and confirm the settlement webhook. StripeGateway implements
+ * both (and the core PaymentGatewayPort for candidate top-ups); the same instance serves all three.
+ */
+export interface EmployerPaymentGateway {
+  readonly provider: 'stripe' | 'bitripay' | 'koda';
+  beginEmployerPackage(input: { employerId: string; packageId: string; posts: number; amountMinor: number; currency: string; label: string }): Promise<{ reference: string; redirectUrl: string }>;
+  confirmEmployerPackage(input: { payload: unknown }): Promise<
+    { credited: true; employerId: string; packageId: string; posts: number; reference: string; settledMinor: number; currency: string } | { credited: false }
+  >;
+}
+
 export interface FetchResponse {
   ok: boolean;
   status: number;
@@ -143,6 +156,9 @@ export class StripeGateway implements PaymentGatewayPort {
     if (event.type !== 'checkout.session.completed') return { credited: false };
     const session = event.data?.object ?? {};
     if (session.payment_status !== 'paid') return { credited: false };
+    // An employer package purchase is settled by confirmEmployerPackage, not here: never credit it
+    // to a candidate account (its client_reference_id is an employer id, not a user id).
+    if (session.metadata?.kind === 'employer-package') return { credited: false };
 
     const userId = session.metadata?.userId ?? session.client_reference_id ?? null;
     // Credit the amount the person asked for (net of the fee they also paid), not the grossed-up
@@ -154,6 +170,75 @@ export class StripeGateway implements PaymentGatewayPort {
       return { credited: false };
     }
     return { credited: true, userId, reference: event.id, settledMinor, currency };
+  }
+
+  /**
+   * Begin an employer job-posting package purchase. Opens a hosted Checkout Session charging
+   * `amountMinor` (the package price plus any VAT, computed by the caller). The session carries
+   * `kind=employer-package` and the employer id, package id and post count in metadata, so the
+   * webhook credits the right employer's post-credit ledger and never a candidate account.
+   */
+  async beginEmployerPackage(input: { employerId: string; packageId: string; posts: number; amountMinor: number; currency: string; label: string }): Promise<{ reference: string; redirectUrl: string }> {
+    const params = new URLSearchParams();
+    params.set('mode', 'payment');
+    params.set('success_url', `${this.appUrl}/employers/dashboard/?buy=success`);
+    params.set('cancel_url', `${this.appUrl}/employers/dashboard/?buy=cancelled`);
+    params.set('client_reference_id', input.employerId);
+    params.set('metadata[kind]', 'employer-package');
+    params.set('metadata[employerId]', input.employerId);
+    params.set('metadata[packageId]', input.packageId);
+    params.set('metadata[posts]', String(input.posts));
+    params.set('line_items[0][quantity]', '1');
+    params.set('line_items[0][price_data][currency]', input.currency.toLowerCase());
+    params.set('line_items[0][price_data][unit_amount]', String(input.amountMinor));
+    params.set('line_items[0][price_data][product_data][name]', input.label);
+
+    const res = await this.fetchImpl(STRIPE_API, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.secretKey}`, 'content-type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+    if (!res.ok) throw new Error(`stripe: could not open an employer checkout session (HTTP ${res.status})`);
+    const session = (await res.json()) as StripeCheckoutSession;
+    if (!session.url) throw new Error('stripe: employer checkout session has no redirect URL');
+    return { reference: session.id, redirectUrl: session.url };
+  }
+
+  /**
+   * Confirm an employer-package webhook. Verifies the signature (forged or stale → throws), then
+   * returns the employer to credit, the package, the post count and the globally unique event id
+   * (keyed on for idempotency). A notification that is not a settled employer-package purchase
+   * returns `credited: false` and nothing is credited.
+   */
+  async confirmEmployerPackage(input: { payload: unknown }): Promise<
+    { credited: true; employerId: string; packageId: string; posts: number; reference: string; settledMinor: number; currency: string } | { credited: false }
+  > {
+    const payload = input.payload as { rawBody?: unknown; signature?: unknown } | null;
+    const rawBody = typeof payload?.rawBody === 'string' ? payload.rawBody : null;
+    const signature = typeof payload?.signature === 'string' ? payload.signature : null;
+    if (rawBody === null || signature === null) throw new Error('stripe: webhook payload missing body or signature');
+    this.verifySignature(rawBody, signature);
+
+    let event: StripeWebhookEvent;
+    try {
+      event = JSON.parse(rawBody) as StripeWebhookEvent;
+    } catch {
+      throw new Error('stripe: webhook body is not valid JSON');
+    }
+    if (event.type !== 'checkout.session.completed') return { credited: false };
+    const session = event.data?.object ?? {};
+    if (session.payment_status !== 'paid') return { credited: false };
+    if (session.metadata?.kind !== 'employer-package') return { credited: false };
+
+    const employerId = session.metadata?.employerId ?? session.client_reference_id ?? null;
+    const packageId = session.metadata?.packageId ?? null;
+    const posts = Number(session.metadata?.posts);
+    const settledMinor = session.amount_total;
+    const currency = (session.currency ?? '').toUpperCase();
+    if (!employerId || !packageId || !Number.isInteger(posts) || posts <= 0 || typeof settledMinor !== 'number' || !Number.isInteger(settledMinor) || settledMinor <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+      return { credited: false };
+    }
+    return { credited: true, employerId, packageId, posts, reference: event.id, settledMinor, currency };
   }
 
   /** Verify Stripe's `Stripe-Signature` header (scheme: `t=<ts>,v1=<hex hmac of "ts.body">`). */

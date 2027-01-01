@@ -43,6 +43,7 @@ export default function Landing() {
           <a className="quiet hide-sm" href="#how">How it works</a>
           <a className="quiet hide-sm" href="#campaign">Campaign</a>
           <Link className="quiet hide-sm" href="/pricing/">Pricing</Link>
+          <Link className="quiet hide-sm" href="/employers/">Employers</Link>
           <a className="quiet hide-sm" href="#limits">What it will not do</a>
           <ThemeToggle className="lp-theme" />
           <Link className="quiet" href="/signin/">Sign in</Link>

@@ -7,6 +7,7 @@ import { AdminRoute, AuthRateLimitGuard, CurrentAdmin, CurrentUser, EmployerRout
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
 import { OpennJobService } from './services';
+import { EmployerService } from './employer.service';
 import {
   ZodPipe,
   agentRunSchema,
@@ -561,7 +562,10 @@ export class UsageController {
 
 @Controller('billing')
 export class BillingController {
-  constructor(@Inject(OpennJobService) private readonly service: OpennJobService) {}
+  constructor(
+    @Inject(OpennJobService) private readonly service: OpennJobService,
+    @Inject(EmployerService) private readonly employer: EmployerService,
+  ) {}
 
   @Get()
   billing(@CurrentUser() userId: string) {
@@ -589,6 +593,20 @@ export class BillingController {
         ? req.body
         : JSON.stringify(req.body ?? {});
     const signature = String(req.headers['stripe-signature'] ?? '');
-    return this.service.confirmGatewayWebhook({ rawBody, signature });
+    return this.handleWebhook({ rawBody, signature });
+  }
+
+  /**
+   * One Stripe endpoint settles both candidate top-ups and employer package purchases. Each handler
+   * verifies the signature itself and ignores the other's events (by metadata), so calling both is
+   * safe: a candidate top-up credits a user, an employer package credits an employer, and anything
+   * else is acknowledged without crediting.
+   */
+  private async handleWebhook(payload: { rawBody: string; signature: string }) {
+    const candidate = await this.service.confirmGatewayWebhook(payload);
+    if (candidate.credited) return candidate;
+    const employer = await this.employer.confirmGatewayWebhook(payload);
+    if (employer.credited) return employer;
+    return candidate;
   }
 }
