@@ -202,3 +202,27 @@ export const moderateMarkSchema = z
     sourceRefs: z.array(sourceRef).max(20).optional(),
   })
   .strict();
+
+// ---- R05: composite assessment, review decisions, interviews ----
+
+export const REVIEW_DECISIONS = ['HUMAN_INTERVIEW_APPROVED', 'HUMAN_FOLLOWUP', 'HUMAN_NOT_PROGRESSED', 'HUMAN_WAITLIST', 'CONDITIONAL_OFFER'] as const;
+
+export const advanceStageSchema = z.object({ to: text(64) }).strict();
+
+export const decideSchema = z
+  .object({
+    decision: z.enum(REVIEW_DECISIONS),
+    reason: text(2000),
+    packetId: idText,
+    packetInputHash: text(128),
+    expectedVersion: z.number().int().min(0),
+  })
+  .strict();
+
+export const scheduleInterviewSchema = z
+  .object({
+    kind: z.enum(['internal_recruiter', 'client', 'technical']).default('internal_recruiter'),
+    slot: text(200),
+    participants: z.array(text(200)).max(20).default([]),
+  })
+  .strict();

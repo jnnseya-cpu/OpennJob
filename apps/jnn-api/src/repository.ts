@@ -10,6 +10,7 @@ import type {
 } from './crm-types';
 import type { Application, Job } from './job-types';
 import type { Attempt, CriterionMarkRecord, ItemVersion, TestAssignment, TestFormVersion } from './studio-types';
+import type { CompositeAssessment, HumanReviewRecord, Interview, InterviewPacket } from './review-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -108,6 +109,7 @@ export interface JnnRepository {
   listApplicationsBySubject(subject: string): Promise<Application[]>;
   findApplicationBySubjectAndJob(subject: string, jobId: string): Promise<Application | undefined>;
   listApplicationsByJob(jobId: string): Promise<Application[]>;
+  listApplicationsByTenant(tenantId: string): Promise<Application[]>;
 
   // Test Studio: items, forms
   createItem(item: ItemVersion): Promise<void>;
@@ -133,6 +135,19 @@ export interface JnnRepository {
   createMark(m: CriterionMarkRecord): Promise<void>;
   getMark(id: string): Promise<CriterionMarkRecord | undefined>;
   listMarksByApplication(applicationId: string): Promise<CriterionMarkRecord[]>;
+
+  // Composite assessments, packets, reviews, interviews
+  createAssessment(a: CompositeAssessment): Promise<void>;
+  listAssessmentsByApplication(applicationId: string): Promise<CompositeAssessment[]>;
+  createPacket(p: InterviewPacket): Promise<void>;
+  listPacketsByApplication(applicationId: string): Promise<InterviewPacket[]>;
+  getPacket(id: string): Promise<InterviewPacket | undefined>;
+  createReview(r: HumanReviewRecord): Promise<void>;
+  listReviewsByApplication(applicationId: string): Promise<HumanReviewRecord[]>;
+  createInterview(i: Interview): Promise<void>;
+  getInterview(id: string): Promise<Interview | undefined>;
+  saveInterview(i: Interview): Promise<void>;
+  listInterviewsByApplication(applicationId: string): Promise<Interview[]>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -315,6 +330,7 @@ export class InMemoryJnnRepository implements JnnRepository {
   findApplicationBySubjectAndJob = (subject: string, jobId: string): Promise<Application | undefined> =>
     this.list(this.applications, (a) => a.subject === subject && a.jobId === jobId).then((xs) => xs[0]);
   listApplicationsByJob = (jobId: string): Promise<Application[]> => this.list(this.applications, (a) => a.jobId === jobId);
+  listApplicationsByTenant = (tenantId: string): Promise<Application[]> => this.list(this.applications, (a) => a.tenantId === tenantId);
 
   private readonly items = new Map<string, ItemVersion>();
   private readonly forms = new Map<string, TestFormVersion>();
@@ -344,4 +360,21 @@ export class InMemoryJnnRepository implements JnnRepository {
   createMark = (m: CriterionMarkRecord): Promise<void> => this.put(this.marks, m);
   getMark = (id: string): Promise<CriterionMarkRecord | undefined> => this.get(this.marks, id);
   listMarksByApplication = (applicationId: string): Promise<CriterionMarkRecord[]> => this.list(this.marks, (m) => m.applicationId === applicationId);
+
+  private readonly assessments = new Map<string, CompositeAssessment>();
+  private readonly packets = new Map<string, InterviewPacket>();
+  private readonly reviews = new Map<string, HumanReviewRecord>();
+  private readonly interviews = new Map<string, Interview>();
+
+  createAssessment = (a: CompositeAssessment): Promise<void> => this.put(this.assessments, a);
+  listAssessmentsByApplication = (applicationId: string): Promise<CompositeAssessment[]> => this.list(this.assessments, (a) => a.applicationId === applicationId);
+  createPacket = (p: InterviewPacket): Promise<void> => this.put(this.packets, p);
+  listPacketsByApplication = (applicationId: string): Promise<InterviewPacket[]> => this.list(this.packets, (p) => p.applicationId === applicationId);
+  getPacket = (id: string): Promise<InterviewPacket | undefined> => this.get(this.packets, id);
+  createReview = (r: HumanReviewRecord): Promise<void> => this.put(this.reviews, r);
+  listReviewsByApplication = (applicationId: string): Promise<HumanReviewRecord[]> => this.list(this.reviews, (r) => r.applicationId === applicationId);
+  createInterview = (i: Interview): Promise<void> => this.put(this.interviews, i);
+  getInterview = (id: string): Promise<Interview | undefined> => this.get(this.interviews, id);
+  saveInterview = (i: Interview): Promise<void> => this.put(this.interviews, i);
+  listInterviewsByApplication = (applicationId: string): Promise<Interview[]> => this.list(this.interviews, (i) => i.applicationId === applicationId);
 }

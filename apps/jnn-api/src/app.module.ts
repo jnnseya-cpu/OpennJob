@@ -21,6 +21,10 @@ import { StudioController } from './studio.controller';
 import { StudioService } from './studio.service';
 import { AssessmentDeliveryService } from './assessment-delivery.service';
 import { MarkingService } from './marking.service';
+import { ReviewController } from './review.controller';
+import { AssessmentService } from './assessment.service';
+import { ReviewService } from './review.service';
+import { InterviewService } from './interview.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -42,6 +46,7 @@ export class AppModule {
         PublicController,
         MyController,
         StudioController,
+        ReviewController,
       ],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
@@ -54,6 +59,9 @@ export class AppModule {
         StudioService,
         AssessmentDeliveryService,
         MarkingService,
+        AssessmentService,
+        ReviewService,
+        InterviewService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],
