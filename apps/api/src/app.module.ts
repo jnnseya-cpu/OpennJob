@@ -20,6 +20,7 @@ import {
   OperatorController,
   ScreeningController,
   UsageController,
+  BillingController,
 } from './controllers';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
@@ -39,7 +40,7 @@ export class AppModule {
     deps.notifier.start();
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, NotificationsController],
+      controllers: [HealthController, AuthController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, BillingController, NotificationsController],
       providers: [
         { provide: DEPS, useValue: deps },
         { provide: AUTH_RATE_LIMITER, useValue: new SharedRateLimiter(deps.repository, deps.config.authRateLimitMax, deps.config.authRateLimitWindowMs, () => deps.clock().getTime()) },

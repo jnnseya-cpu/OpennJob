@@ -481,6 +481,24 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.getAuthorisation(a)).toBeUndefined();
       });
 
+      it('keeps a credit ledger per user: balance sums entries, newest first, removed with the account', async () => {
+        expect(await repo.creditBalanceMinor(a)).toBe(0);
+        await repo.appendCreditEntry({ id: unique('cr'), userId: a, kind: 'grant', amountMinor: 1000, currency: 'GBP', reference: 'pilot-grant', at: '2027-01-01T00:00:00.000Z' });
+        await repo.appendCreditEntry({ id: unique('cr'), userId: a, kind: 'usage', amountMinor: -250, currency: 'GBP', reference: 'supporting-statement', at: '2027-01-01T00:05:00.000Z' });
+        await repo.appendCreditEntry({ id: unique('cr'), userId: b, kind: 'grant', amountMinor: 999, currency: 'GBP', reference: 'pilot-grant', at: '2027-01-01T00:00:00.000Z' });
+        expect(await repo.creditBalanceMinor(a)).toBe(750);
+        expect(await repo.creditBalanceMinor(b)).toBe(999);
+        const list = await repo.listCreditEntries(a);
+        expect(list.map((e) => e.reference)).toEqual(['supporting-statement', 'pilot-grant']); // newest first
+        expect(list.every((e) => e.userId === a)).toBe(true);
+        expect(await repo.listCreditEntries(a, 1)).toHaveLength(1);
+        await repo.deleteCreditForUser(a);
+        expect(await repo.creditBalanceMinor(a)).toBe(0);
+        expect(await repo.creditBalanceMinor(b)).toBe(999);
+        await repo.deleteUser(b); // account deletion clears the ledger too
+        expect(await repo.creditBalanceMinor(b)).toBe(0);
+      });
+
       it('verifies e-mail, changes the password hash, and consumes a token once, only before it expires', async () => {
         await repo.markEmailVerified(a, NOW);
         await repo.markEmailVerified(a, '2030-01-01T00:00:00.000Z'); // the first date stays

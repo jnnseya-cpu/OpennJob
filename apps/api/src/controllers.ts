@@ -39,8 +39,10 @@ import {
   submittedSchema,
   outcomeSchema,
   refreshSchema,
+  topUpSchema,
+  operatorCreditSchema,
 } from './schemas';
-import type { ApplyUrlInput, FromLinkInput, ApplicationSystemInput, AuthorisationInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput, SubmittedInput, OutcomeInput } from './schemas';
+import type { ApplyUrlInput, FromLinkInput, ApplicationSystemInput, AuthorisationInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput, SubmittedInput, OutcomeInput, TopUpInput, OperatorCreditInput } from './schemas';
 import type { ChangeEmailInput, ChangePasswordInput, DeleteAccountInput, ForgotPasswordInput, LoginInput, RefreshInput, RegisterInput, ResetPasswordInput, VerifyEmailInput } from './schemas';
 import type { AgentRunInput, ConfirmApplicationInput, CreateApplicationInput, EmployerJobInput, InterviewFeedbackInput, MatchFilterInput, PassportInput, ProfileInput, StatementInput } from './schemas';
 
@@ -477,6 +479,13 @@ export class OperatorController {
   system(@Param('id') id: string, @Body(new ZodPipe(applicationSystemSchema)) body: ApplicationSystemInput) {
     return this.applying.setSystem(id, body);
   }
+
+  @OperatorRoute()
+  @Post('credit')
+  @HttpCode(200)
+  credit(@Body(new ZodPipe(operatorCreditSchema)) body: OperatorCreditInput) {
+    return this.applying.grantCredit(body);
+  }
 }
 
 @Controller('interview')
@@ -503,5 +512,21 @@ export class UsageController {
   @Get()
   usage(@CurrentUser() userId: string) {
     return this.service.usage(userId);
+  }
+}
+
+@Controller('billing')
+export class BillingController {
+  constructor(@Inject(OpennJobService) private readonly service: OpennJobService) {}
+
+  @Get()
+  billing(@CurrentUser() userId: string) {
+    return this.service.billing(userId);
+  }
+
+  @Post('topup')
+  @HttpCode(200)
+  topup(@CurrentUser() userId: string, @Body(new ZodPipe(topUpSchema)) body: TopUpInput) {
+    return this.service.requestTopUp(userId, body);
   }
 }

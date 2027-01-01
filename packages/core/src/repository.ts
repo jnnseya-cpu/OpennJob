@@ -1,5 +1,7 @@
 import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, ScreeningAnswers, StandingAuthorisation, User } from './types';
 import type { NotificationPreferences } from './notifications';
+import type { CreditEntry } from './billing';
+import { balanceOf } from './billing';
 
 /** Thrown by createUser when the email address already has an account. */
 export class EmailTakenError extends Error {
@@ -82,6 +84,16 @@ export interface Repository {
   getAuthorisation(userId: string): Promise<StandingAuthorisation | undefined>;
   saveAuthorisation(userId: string, authorisation: StandingAuthorisation): Promise<void>;
 
+  // ----- billing (pay-as-you-go credits; OpennJob only) -----
+  /** Appends one credit-ledger line. Amounts are integer minor units; the line carries codes only. */
+  appendCreditEntry(entry: CreditEntry): Promise<void>;
+  /** A person's ledger, newest first; `limit` caps the rows. */
+  listCreditEntries(userId: string, limit?: number): Promise<CreditEntry[]>;
+  /** A person's balance in minor units (the sum of their ledger). */
+  creditBalanceMinor(userId: string): Promise<number>;
+  /** Removes a person's whole ledger (account deletion). */
+  deleteCreditForUser(userId: string): Promise<void>;
+
   // ----- platform (not personal) -----
   getPlatformSetting<T>(key: string): Promise<T | undefined>;
   setPlatformSetting(key: string, value: unknown): Promise<void>;
@@ -122,6 +134,7 @@ export class InMemoryRepository implements Repository {
   private readonly tokens: (AuthToken & { usedAt?: string })[] = [];
   private readonly screening = new Map<string, ScreeningAnswers>();
   private readonly authorisations = new Map<string, StandingAuthorisation>();
+  private readonly creditEntries: CreditEntry[] = [];
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
   private readonly rateWindows = new Map<string, number>();
@@ -151,6 +164,7 @@ export class InMemoryRepository implements Repository {
     for (let i = this.tokens.length - 1; i >= 0; i -= 1) if (this.tokens[i]?.userId === userId) this.tokens.splice(i, 1);
     this.screening.delete(userId);
     this.authorisations.delete(userId);
+    for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
     return existed;
   }
   async ping() {
@@ -296,6 +310,19 @@ export class InMemoryRepository implements Repository {
   }
   async saveAuthorisation(userId: string, authorisation: StandingAuthorisation) {
     this.authorisations.set(userId, clone(authorisation));
+  }
+  async appendCreditEntry(entry: CreditEntry) {
+    this.creditEntries.push(clone(entry));
+  }
+  async listCreditEntries(userId: string, limit?: number) {
+    const mine = this.creditEntries.filter((e) => e.userId === userId).map((e) => clone(e)).reverse();
+    return limit === undefined ? mine : mine.slice(0, limit);
+  }
+  async creditBalanceMinor(userId: string) {
+    return balanceOf(this.creditEntries.filter((e) => e.userId === userId));
+  }
+  async deleteCreditForUser(userId: string) {
+    for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
   }
   async getPlatformSetting<T>(key: string) {
     return this.platform.has(key) ? clone(this.platform.get(key) as T) : undefined;

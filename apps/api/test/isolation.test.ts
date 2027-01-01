@@ -29,6 +29,7 @@ const ROUTES = [
   'GET /applications/:id',
   'GET /applications/:id/interview',
   'GET /auth/versions',
+  'GET /billing',
   'GET /health',
   'GET /health/version',
   'GET /interview/questions',
@@ -68,11 +69,13 @@ const ROUTES = [
   'POST /auth/password/reset',
   'POST /auth/register',
   'POST /auth/verify-email',
+  'POST /billing/topup',
   'POST /employer/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
   'POST /notifications/read',
   'POST /notifications/test',
+  'POST /operator/credit',
   'POST /profile/cv',
   'PUT /agent/authorisation',
   'PUT /agent/pause',
@@ -86,7 +89,7 @@ const ROUTES = [
 ];
 /** Routes that carry no user data and take no user token. */
 const NOT_USER_SCOPED = ['GET /auth/versions', 'GET /health', 'GET /health/version', 'GET /interview/questions', 'POST /auth/login', 'POST /auth/refresh', 'POST /auth/logout', 'POST /auth/register', 'POST /employer/jobs',
-  'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id'];
+  'POST /auth/verify-email', 'POST /auth/password/forgot', 'POST /auth/password/reset', 'GET /operator/status', 'PUT /operator/pause', 'PUT /operator/systems/:id', 'POST /operator/credit'];
 
 const B_ID = 'user-b';
 /** Fictional. A site manager, so B's matches differ from A's (a nurse). */
@@ -292,6 +295,21 @@ for (const backend of BACKENDS) {
       expect(usageA.records.every((r: { userId: string }) => r.userId === USER_ID)).toBe(true);
     });
 
+    it('GET /billing, POST /billing/topup: each person sees only their own balance and ledger', async () => {
+      await t.deps.repository.appendCreditEntry({ id: 'grant-a', userId: USER_ID, kind: 'grant', amountMinor: 5000, currency: 'GBP', reference: 'operator', at: '2027-01-01T00:00:00.000Z' });
+      const aBilling = (await t.api.get('/billing').expect(200)).body as { balanceMinor: number; entries: unknown[]; charging: boolean };
+      expect(aBilling.balanceMinor).toBe(5000);
+      expect(aBilling.entries.length).toBe(1);
+      expect(aBilling.charging).toBe(false); // no rate card in the test config: AI is free
+      const bBilling = (await b.get('/billing').expect(200)).body as { balanceMinor: number; entries: unknown[] };
+      expect(bBilling.balanceMinor).toBe(0);
+      expect(bBilling.entries).toEqual([]);
+      // Top-up is a seam only: no gateway is wired, so it honestly reports "not available".
+      expect((await b.post('/billing/topup').send({ amountMinor: 1000 }).expect(200)).body).toMatchObject({ available: false });
+      // B's topup does not touch A's balance.
+      expect((await t.api.get('/billing').expect(200)).body.balanceMinor).toBe(5000);
+    });
+
     it('POST /jobs/refresh: the catalogue is shared, the event is the caller\'s', async () => {
       await b.post('/jobs/refresh').expect(200);
       expect((await t.deps.repository.listEvents(B_ID)).map((e) => e.type)).toEqual(['jobs.refreshed']);
@@ -367,6 +385,13 @@ for (const backend of BACKENDS) {
       expect(JSON.stringify(status)).not.toContain(USER_ID);
       for (const path of ['/profile', '/screening', '/agent/status', '/applications', '/account']) await operator.get(path).expect(401);
       await t.as('employer-key-for-tests').get('/operator/status').expect(401);
+      // Operator credit grant: only the operator key opens it; a user token does not.
+      await t.api.post('/operator/credit').send({ userId: USER_ID, amountMinor: 1000 }).expect(401);
+      await operator.post('/operator/credit').send({ userId: USER_ID, amountMinor: 2500, reference: 'goodwill' }).expect(200);
+      expect((await t.api.get('/billing').expect(200)).body.balanceMinor).toBe(2500);
+      // A grant to a user the operator names does not leak into another account.
+      expect((await b.get('/billing').expect(200)).body.balanceMinor).toBe(0);
+      await operator.post('/operator/credit').send({ userId: 'no-such-user', amountMinor: 1000 }).expect(404);
     });
 
     it("after everything B can do on every route, A's data is exactly as it was", async () => {

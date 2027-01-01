@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { Brand } from '@opennjob/core';
+import type { Brand, PaymentGatewayPort, RateCard } from '@opennjob/core';
+import { DEFAULT_BILLING_MARKUP } from '@opennjob/core';
 import { DEFAULT_BRAND, fileMailbox, resendEmail, smtpEmail } from './notifications';
 import type { SmtpSettings } from './notifications';
 import type { EmailSender, Notifier } from './notifications';
@@ -106,6 +107,13 @@ export interface OpennJobConfig {
   searchMaxQueriesPerRefresh?: number;
   /** Branding on outbound e-mail (OPENNJOB_BRAND_NAME, _COLOUR, _FOOTER, OPENNJOB_APP_URL). Default: OpennJob. */
   brand?: Brand;
+  /**
+   * Pay-as-you-go pricing. Set only when the owner has supplied the AI provider's token rates
+   * (OPENNJOB_BILLING_CURRENCY + OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN + _OUTPUT_ + markup).
+   * Undefined means billing is OFF and AI usage is free; this is the default. When set, OpennJob
+   * charges `markup` x the provider cost against a prepaid credit balance.
+   */
+  rateCard?: RateCard;
 }
 
 export const DEFAULT_TERMS_VERSION = 'draft-1';
@@ -159,6 +167,12 @@ export interface OpennJobDeps {
   emailSender?: EmailSender;
   /** Set by AppModule.register: the notification engine. */
   notifier?: Notifier;
+  /**
+   * Payment gateway seam for credit top-ups (Stripe / BitriPay / KODA). Undefined = no gateway is
+   * connected, so top-ups are not available in-app and credit is added by the operator. This is
+   * deliberately a port with no wired implementation yet (owner request, gateways to follow).
+   */
+  payments?: PaymentGatewayPort;
   /** Releases what the bundle holds open (the database pool). Called on shutdown. */
   close?: () => Promise<void>;
 }
@@ -237,6 +251,17 @@ export function loadConfig(env: Env): OpennJobConfig {
   config.dailyApplicationLimit = int(env.OPENNJOB_DAILY_APPLICATION_LIMIT, DEFAULT_DAILY_APPLICATION_LIMIT, 0, 1000);
   config.llmDailyAcuPerUser = ceiling(env.OPENNJOB_LLM_DAILY_ACU_PER_USER, DEFAULT_LLM_DAILY_ACU_PER_USER, 0, 1_000_000);
   config.llmDailyAcuTotal = ceiling(env.OPENNJOB_LLM_DAILY_ACU_TOTAL, DEFAULT_LLM_DAILY_ACU_TOTAL, 0, 100_000_000);
+  // Pay-as-you-go pricing. Present only when the owner has supplied the provider's token rates
+  // AND a currency; otherwise AI usage is free (billing OFF). Prices are provider cost in minor
+  // units (pence/cents) per 1,000,000 tokens; markup is what the person pays per unit of that.
+  const billingCurrency = (env.OPENNJOB_BILLING_CURRENCY ?? '').trim().toUpperCase();
+  const inputMinor = int(env.OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN, 0, 0, 1_000_000_000);
+  const outputMinor = int(env.OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN, 0, 0, 1_000_000_000);
+  const markupRaw = Number((env.OPENNJOB_BILLING_MARKUP ?? '').trim());
+  const markup = Number.isFinite(markupRaw) && markupRaw >= 1 && markupRaw <= 100 ? markupRaw : DEFAULT_BILLING_MARKUP;
+  if (/^[A-Z]{3}$/.test(billingCurrency) && inputMinor > 0 && outputMinor > 0) {
+    config.rateCard = { inputPerMillionMinor: inputMinor, outputPerMillionMinor: outputMinor, currency: billingCurrency, markup };
+  }
   const operatorEmail = (env.OPENNJOB_OPERATOR_EMAIL ?? '').trim().toLowerCase();
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(operatorEmail)) config.operatorEmail = operatorEmail;
   const mailbox = (env.OPENNJOB_DEV_MAILBOX_DIR ?? '').trim();

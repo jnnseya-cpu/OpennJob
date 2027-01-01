@@ -287,6 +287,7 @@ export class AccountService {
       applications: await repository.listApplications(userId),
       events: await repository.listEvents(userId),
       usage: await usageMeter.list(userId),
+      credits: await repository.listCreditEntries(userId),
       notifications: await repository.listNotifications(userId, 100_000),
       notificationDeliveries: await repository.listDeliveries(userId, 100_000),
       notificationPreferences: (await repository.getNotificationPreferences(userId)) ?? null,

@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
-import type { Application, AuthToken, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
+import type { Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -395,6 +395,40 @@ export class PostgresRepository implements Repository {
       'INSERT INTO standing_authorisations (user_id, data, updated_at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = now()',
       [userId, json(a)],
     );
+  }
+
+  // ----- billing (pay-as-you-go credits) --------------------------------------------
+
+  async appendCreditEntry(entry: CreditEntry): Promise<void> {
+    await this.db.query(
+      'INSERT INTO credit_entries (id, user_id, kind, amount_minor, currency, reference, at) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [entry.id, entry.userId, entry.kind, entry.amountMinor, entry.currency, entry.reference, entry.at],
+    );
+  }
+
+  async listCreditEntries(userId: string, limit?: number): Promise<CreditEntry[]> {
+    const { rows } = await this.db.query(
+      `SELECT id, user_id, kind, amount_minor, currency, reference, at FROM credit_entries WHERE user_id = $1 ORDER BY at DESC, id DESC${limit === undefined ? '' : ' LIMIT $2'}`,
+      limit === undefined ? [userId] : [userId, limit],
+    );
+    return rows.map((r) => ({
+      id: r.id as string,
+      userId: r.user_id as string,
+      kind: r.kind as CreditEntry['kind'],
+      amountMinor: Number(r.amount_minor),
+      currency: r.currency as string,
+      reference: r.reference as string,
+      at: iso(r.at),
+    }));
+  }
+
+  async creditBalanceMinor(userId: string): Promise<number> {
+    const { rows } = await this.db.query('SELECT COALESCE(SUM(amount_minor), 0)::bigint AS s FROM credit_entries WHERE user_id = $1', [userId]);
+    return Number(rows[0]?.s ?? 0);
+  }
+
+  async deleteCreditForUser(userId: string): Promise<void> {
+    await this.db.query('DELETE FROM credit_entries WHERE user_id = $1', [userId]);
   }
 
   // ----- platform -------------------------------------------------------------------

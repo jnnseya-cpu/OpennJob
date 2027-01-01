@@ -27,7 +27,7 @@ import {
 import type { Application, ApplicationSystemSetting, ScreeningAnswers, StandingAuthorisation } from '@opennjob/core';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
-import type { ApplicationSystemInput, AuthorisationInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput } from './schemas';
+import type { ApplicationSystemInput, AuthorisationInput, OperatorCreditInput, PauseInput, QuestionAnswerInput, QueueResultInput, ScreeningInput } from './schemas';
 import { OpennJobService, withHolds } from './services';
 
 const OPERATOR_PAUSE = 'agent.paused';
@@ -119,6 +119,28 @@ export class ApplyingService {
 
   private async operatorPaused(): Promise<boolean> {
     return (await this.deps.repository.getPlatformSetting<{ paused: boolean }>(OPERATOR_PAUSE))?.paused === true;
+  }
+
+  /**
+   * Operator-only: add credit to a person's balance (a negative amount corrects a mistake). This
+   * is how credit is added while no payment gateway is connected. The amount is a financial
+   * counter, not personal data; `reference` is a short code only.
+   */
+  async grantCredit(input: OperatorCreditInput) {
+    if (!(await this.deps.repository.getUserById(input.userId))) throw new NotFoundException('No such account');
+    const currency = (input.currency ?? this.deps.config.rateCard?.currency ?? 'GBP').toUpperCase();
+    const entry = {
+      id: this.deps.newId(),
+      userId: input.userId,
+      kind: (input.amountMinor >= 0 ? 'grant' : 'adjustment') as 'grant' | 'adjustment',
+      amountMinor: input.amountMinor,
+      currency,
+      reference: input.reference ?? 'operator',
+      at: this.now(),
+    };
+    await this.deps.repository.appendCreditEntry(entry);
+    await this.emit(input.userId, 'billing.credit_granted', { amountMinor: input.amountMinor, currency, kind: entry.kind });
+    return { balanceMinor: await this.deps.repository.creditBalanceMinor(input.userId), currency };
   }
 
   // ----- application systems (APP-9) --------------------------------------------------

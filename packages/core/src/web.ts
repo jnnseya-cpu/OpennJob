@@ -24,3 +24,7 @@ export { keywordMatch, stemWord } from './score-keywords';
 export type { KeywordMatch } from './score-keywords';
 export { matchJob, extractCriteriaFallback } from './matching';
 export type { MatchResult, CriterionHit, ExtractedCriteria } from './matching';
+// Billing: the web app shows a balance and priced usage. formatMinor is display-only; the
+// CreditEntry type lets the client render the ledger the API returns.
+export { formatMinor, balanceOf } from './billing';
+export type { CreditEntry, CreditEntryKind, RateCard } from './billing';

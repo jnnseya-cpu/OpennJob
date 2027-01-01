@@ -350,6 +350,23 @@ export const authorisationSchema = z
 
 export const pauseSchema = z.object({ paused: z.boolean() }).strict();
 
+/** A person asks to add credit. The payment gateway is a seam (Stripe / BitriPay / KODA): not wired yet. */
+export const topUpSchema = z
+  .object({ amountMinor: z.number().int().positive().max(100_000_000), provider: z.enum(['stripe', 'bitripay', 'koda']).optional() })
+  .strict();
+export type TopUpInput = z.infer<typeof topUpSchema>;
+
+/** Operator-only: add (or, with a negative amount, correct) a person's credit balance. Not personal data. */
+export const operatorCreditSchema = z
+  .object({
+    userId: text(200),
+    amountMinor: z.number().int().gte(-100_000_000).lte(100_000_000).refine((n) => n !== 0, 'amountMinor must not be zero'),
+    currency: z.string().trim().regex(/^[A-Za-z]{3}$/, 'currency must be a 3-letter ISO code').optional(),
+    reference: z.string().trim().max(200).optional(),
+  })
+  .strict();
+export type OperatorCreditInput = z.infer<typeof operatorCreditSchema>;
+
 /** What the extension reports after working on one queued application. */
 export const queueResultSchema = z.discriminatedUnion('outcome', [
   z.object({ outcome: z.literal('submitted'), receipt: receiptSchema }).strict(),

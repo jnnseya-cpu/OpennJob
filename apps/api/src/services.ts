@@ -31,6 +31,7 @@ import {
   cityPreferred,
   matchJob,
   meteredLlm,
+  priceTokens,
   normaliseJob,
   nmcPinOf,
   preferencesOf,
@@ -62,6 +63,7 @@ import type {
   SubmittedInput,
   OutcomeInput,
   FromLinkInput,
+  TopUpInput,
 } from './schemas';
 
 /** zod leaves `undefined` on absent optional keys; drop them so stored objects are clean. */
@@ -140,7 +142,33 @@ export class OpennJobService {
   }
 
   private llmFor(userId: string, purpose: string): LlmPort | undefined {
-    return this.deps.llm ? meteredLlm(this.deps.llm, this.deps.usageMeter, { userId, purpose }, this.deps.clock) : undefined;
+    if (!this.deps.llm) return undefined;
+    const metered = meteredLlm(this.deps.llm, this.deps.usageMeter, { userId, purpose }, this.deps.clock);
+    const rateCard = this.deps.config.rateCard;
+    if (!rateCard) return metered; // billing off: AI usage is free
+    // Pay-as-you-go: charge the person markup x the provider cost of this call, as a ledger debit.
+    return {
+      complete: async (request) => {
+        const res = await metered.complete(request);
+        const amountMinor = priceTokens(res.inputTokens, res.outputTokens, rateCard);
+        if (amountMinor > 0) {
+          await this.deps.repository.appendCreditEntry({ id: this.deps.newId(), userId, kind: 'usage', amountMinor: -amountMinor, currency: rateCard.currency, reference: purpose, at: this.now() });
+        }
+        return res;
+      },
+    };
+  }
+
+  /**
+   * Whether the person's AI work must fall back to the no-AI path, and why: 'llm-ceiling'
+   * (NFR-5 daily ceiling) or 'no-credit' (pay-as-you-go balance exhausted). Undefined means AI
+   * may run. When billing is off (no rate card) credit never blocks.
+   */
+  private async noAiReason(userId: string): Promise<'llm-ceiling' | 'no-credit' | undefined> {
+    if (!this.deps.llm) return undefined;
+    if (await this.llmCeilingReached(userId)) return 'llm-ceiling';
+    if (this.deps.config.rateCard && (await this.deps.repository.creditBalanceMinor(userId)) <= 0) return 'no-credit';
+    return undefined;
   }
 
   // ----- profile & passport ---------------------------------------------------------
@@ -544,18 +572,19 @@ export class OpennJobService {
    * application is stored; anything that does not trace holds it for the person.
    */
   private async draftFor(userId: string, job: Job, profile: Profile, passport: Passport, match: MatchResult, mode: Mode): Promise<Application> {
-    const ceiling = await this.llmCeilingReached(userId);
+    const noAi = await this.noAiReason(userId);
+    const skipLlm = noAi !== undefined;
     const input = { job, cvText: profile.cvText, match };
-    const draft = ceiling ? draftStatementFallback(input) : await draftStatement(input, this.llmFor(userId, 'supporting-statement'));
+    const draft = skipLlm ? draftStatementFallback(input) : await draftStatement(input, this.llmFor(userId, 'supporting-statement'));
     // The CV rewritten for this advert, traced to the CV at fact level; the reordered CV if it does not trace.
     const sources = { cvText: profile.cvText, passport, languages: preferencesOf(profile).languages, personName: `${profile.firstName} ${profile.lastName}` };
-    const tailored = await tailorCvForJob({ cvText: profile.cvText, job, match }, ceiling ? undefined : this.llmFor(userId, 'cv-tailoring'), sources);
+    const tailored = await tailorCvForJob({ cvText: profile.cvText, job, match }, skipLlm ? undefined : this.llmFor(userId, 'cv-tailoring'), sources);
     const fixed = OpennJobService.corrected(draft.statement, tailored.text, tailored.source, job, profile, passport);
     const tailoredCv = fixed.tailoredCv;
     const traceFailures = fixed.traceFailures;
     draft.statement = fixed.statement;
     const holds: string[] = [];
-    if (ceiling) holds.push('llm-ceiling');
+    if (noAi) holds.push(noAi);
     if (traceFailures.length > 0) holds.push('trace-check');
     const base: Application = {
       id: this.deps.newId(),
@@ -581,7 +610,8 @@ export class OpennJobService {
     const application = withHolds(base, holds);
     await this.deps.repository.createApplication(application);
     await this.emit(userId, 'application.drafted', { applicationId: application.id, jobId: job.id, mode: application.mode, statementSource: draft.source, cvSource: tailored.source, score: match.score, gaps: draft.gaps.length, traceFailures: traceFailures.length, held: holds.length > 0 });
-    if (ceiling) await this.emit(userId, 'agent.llm_ceiling', { applicationId: application.id });
+    if (noAi === 'llm-ceiling') await this.emit(userId, 'agent.llm_ceiling', { applicationId: application.id });
+    else if (noAi === 'no-credit') await this.emit(userId, 'agent.no_credit', { applicationId: application.id });
     return application;
   }
 
@@ -843,13 +873,14 @@ export class OpennJobService {
     for (const a of [...existing]) {
       if (redrafted >= REDRAFTS_PER_RUN) break;
       if ((a.status !== 'draft' && a.status !== 'needs_you' && a.status !== 'confirmed') || a.attemptedAt !== undefined) continue;
-      const withoutAi = a.holdReasons?.includes('llm-ceiling') || (a.statementSource === 'fallback' && !edited.has(a.id));
+      const withoutAi = a.holdReasons?.includes('llm-ceiling') || a.holdReasons?.includes('no-credit') || (a.statementSource === 'fallback' && !edited.has(a.id));
       if (!withoutAi) continue;
       // The AI was tried and failed (no credit, key refused, unreachable) less than 12 hours ago:
       // not tried again yet, so the same applications are not closed and re-made on every run.
       const aiFailed = a.warnings.some((w) => /drafted without AI\.?( It is rewritten|$)/.test(w) && !/daily AI limit/.test(w));
       if (aiFailed && this.deps.clock().getTime() - Date.parse(a.createdAt) < 12 * 3_600_000) continue;
-      if (!this.deps.llm || (await this.llmCeilingReached(userId))) break;
+      // Only re-draft with AI once it can actually run (ceiling cleared and credit available).
+      if (!this.deps.llm || (await this.noAiReason(userId))) break;
       const job = jobsById.get(a.jobId);
       if (!job) continue;
       const match = matchJob(job, profile.cvText, passport, preferences);
@@ -953,7 +984,7 @@ export class OpennJobService {
     const updated: Application = withHolds(
       { ...application, status: 'confirmed', confirmedFields: [...new Set([...application.confirmedFields, ...input.confirmedFields])], confirmedAt: this.now() },
       [],
-      (h) => h === 'trace-check' || h === 'llm-ceiling',
+      (h) => h === 'trace-check' || h === 'llm-ceiling' || h === 'no-credit',
     );
     if (updated.status === 'draft') updated.status = 'confirmed';
     await this.deps.repository.updateApplication(updated);
@@ -1096,5 +1127,37 @@ export class OpennJobService {
 
   async usage(userId: string) {
     return { totals: await this.deps.usageMeter.totals(userId), records: await this.deps.usageMeter.list(userId) };
+  }
+
+  // ----- billing (pay-as-you-go) ----------------------------------------------------
+
+  /** The person's credit balance, recent ledger and whether charging is on (a rate card is set). */
+  async billing(userId: string) {
+    const rateCard = this.deps.config.rateCard;
+    const [balanceMinor, entries] = await Promise.all([
+      this.deps.repository.creditBalanceMinor(userId),
+      this.deps.repository.listCreditEntries(userId, 100),
+    ]);
+    return {
+      // When no rate card is set, AI use is free: the balance still shows but nothing is charged.
+      charging: rateCard !== undefined,
+      currency: rateCard?.currency ?? null,
+      markup: rateCard?.markup ?? null,
+      balanceMinor,
+      entries,
+    };
+  }
+
+  /**
+   * A person asks to add credit. The payment gateway (Stripe / BitriPay / KODA) is a seam with no
+   * wired implementation yet, so this honestly reports that top-up is not available in-app; credit
+   * is added by the operator in the meantime. When a gateway is connected it begins a checkout.
+   */
+  async requestTopUp(userId: string, input: TopUpInput) {
+    if (!this.deps.payments) {
+      return { available: false as const, providers: ['stripe', 'bitripay', 'koda'] as const, message: 'Paying to top up is not available yet. Your credit is added by the operator for now.' };
+    }
+    const started = await this.deps.payments.beginTopUp({ userId, amountMinor: input.amountMinor, currency: this.deps.config.rateCard?.currency ?? 'GBP' });
+    return { available: true as const, provider: this.deps.payments.provider, ...started };
   }
 }
