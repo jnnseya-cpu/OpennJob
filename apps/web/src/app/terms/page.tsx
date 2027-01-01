@@ -25,6 +25,7 @@ export default function TermsPage() {
         <li>It <b>does not guarantee</b> any job, interview, or outcome, and the number and quality of matches depend on your profile and the market.</li>
         <li>It is <b>not legal, immigration or careers advice</b>. AI-generated text may contain errors — you must review everything before it is sent.</li>
         <li>OpennJob never answers a declaration for you, never defeats CAPTCHAs or site security, and does not automate sites against their terms.</li>
+        <li>The optional OpennJob campaign (evidence vault, priority score, contacts, planner, interview room, offers, watchlist and diagnostics) is an <b>assistant</b>. It only drafts outreach — it never sends a message to a contact, negotiates, accepts or declines an offer, or makes any commitment on your behalf. Offer comparisons are gross-only estimates on assumptions you can edit and are <b>not financial or tax advice</b>. Campaign insights are guidance, not a prediction of any outcome.</li>
       </ul>
 
       <h3>4. Your responsibilities</h3>

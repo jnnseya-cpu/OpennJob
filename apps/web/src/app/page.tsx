@@ -41,6 +41,7 @@ export default function Landing() {
           </Link>
           <span className="sp" />
           <a className="quiet hide-sm" href="#how">How it works</a>
+          <a className="quiet hide-sm" href="#campaign">Campaign</a>
           <a className="quiet hide-sm" href="#limits">What it will not do</a>
           <ThemeToggle className="lp-theme" />
           <Link className="quiet" href="/signin/">Sign in</Link>
@@ -166,6 +167,50 @@ export default function Landing() {
               </div>
             </div>
           </div>
+        </section>
+
+        <section className="lp-section" id="campaign">
+          <p className="lp-eyebrow lp-reveal">Your whole campaign, in one place</p>
+          <h2 className="lp-reveal">Not just applications — the campaign around them.</h2>
+          <p className="lp-lede lp-reveal">
+            Turn a scattered job hunt into one run you can see. OpennJob brings your evidence, your shortlist and your follow-ups
+            together, and tells you what to do next — all from your own data, nothing invented, nothing sent without you.
+          </p>
+          <div className="lp-not lp-reveal">
+            <div>
+              <h3>A daily plan, ranked for you</h3>
+              <p>Five high-value actions every day — interviews first, then anything blocked, overdue follow-ups and the roles worth your time. Deterministic, never a black box.</p>
+            </div>
+            <div>
+              <h3>Evidence vault and positioning</h3>
+              <p>One master CV, versioned, with every claim traced to your own words. See the role tracks your evidence actually supports — primary, adjacent, contract and stretch.</p>
+            </div>
+            <div>
+              <h3>A priority score, kept honest</h3>
+              <p>A separate, advisory score for where to spend your effort — shown next to the match, never replacing it, and never using your name, age or any protected detail.</p>
+            </div>
+            <div>
+              <h3>Application studio and vacancy intelligence</h3>
+              <p>See exactly which essential requirements your CV evidences and which it does not, the likely interview themes, and a flag when an advert asks for money or your bank details.</p>
+            </div>
+            <div>
+              <h3>Relationship CRM — drafts only</h3>
+              <p>Your own contacts and a grounded draft message for each — you review and send it yourself. It stops the moment someone replies or opts out, and never claims a connection you do not have.</p>
+            </div>
+            <div>
+              <h3>Interview room</h3>
+              <p>A preparation pack from the vacancy and your confirmed evidence: responsibilities, a STAR bank in your own words, likely themes and questions to ask back. Practice only — never a live-interview aid.</p>
+            </div>
+            <div>
+              <h3>Offers, compared fairly</h3>
+              <p>Record every offer and compare gross annual equivalents on assumptions you can edit. No net or tax guesses dressed up as certainty, and OpennJob never negotiates or accepts for you.</p>
+            </div>
+            <div>
+              <h3>Weekly performance</h3>
+              <p>A plain funnel over rolling windows that shows where you are getting stuck — with small samples flagged as weak signals, never invented causes.</p>
+            </div>
+          </div>
+          <p className="lp-fine lp-reveal">Every part is optional, private to you, and exportable or deletable at any time. None of it submits an application or answers a declaration for you.</p>
         </section>
 
         <section className="lp-section" id="limits">
