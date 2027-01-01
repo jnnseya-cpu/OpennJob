@@ -32,6 +32,8 @@ import {
   matchJob,
   meteredLlm,
   priceTokens,
+  priceAcus,
+  computeAcu,
   normaliseJob,
   nmcPinOf,
   preferencesOf,
@@ -150,7 +152,10 @@ export class OpennJobService {
     return {
       complete: async (request) => {
         const res = await metered.complete(request);
-        const amountMinor = priceTokens(res.inputTokens, res.outputTokens, rateCard);
+        const amountMinor =
+          rateCard.acuPriceMinor !== undefined
+            ? priceAcus(computeAcu(res.inputTokens, res.outputTokens), rateCard.acuPriceMinor)
+            : priceTokens(res.inputTokens, res.outputTokens, rateCard);
         if (amountMinor > 0) {
           await this.deps.repository.appendCreditEntry({ id: this.deps.newId(), userId, kind: 'usage', amountMinor: -amountMinor, currency: rateCard.currency, reference: purpose, at: this.now() });
         }
@@ -1143,6 +1148,9 @@ export class OpennJobService {
       charging: rateCard !== undefined,
       currency: rateCard?.currency ?? null,
       markup: rateCard?.markup ?? null,
+      // Price per ACU (1,000 tokens) in minor units, when usage is charged per ACU (£1 = 100 ACU is
+      // 1). null when usage is priced by provider tokens instead. Lets the UI show an ACU balance.
+      acuPriceMinor: rateCard?.acuPriceMinor ?? null,
       balanceMinor,
       entries,
     };

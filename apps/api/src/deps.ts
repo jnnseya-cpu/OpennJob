@@ -268,8 +268,18 @@ export function loadConfig(env: Env): OpennJobConfig {
   const outputMinor = int(env.OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN, 0, 0, 1_000_000_000);
   const markupRaw = Number((env.OPENNJOB_BILLING_MARKUP ?? '').trim());
   const markup = Number.isFinite(markupRaw) && markupRaw >= 1 && markupRaw <= 100 ? markupRaw : DEFAULT_BILLING_MARKUP;
-  if (/^[A-Z]{3}$/.test(billingCurrency) && inputMinor > 0 && outputMinor > 0) {
-    config.rateCard = { inputPerMillionMinor: inputMinor, outputPerMillionMinor: outputMinor, currency: billingCurrency, markup };
+  // The owner's published model: a flat price per ACU (1,000 tokens). £1 = 100 ACU is
+  // OPENNJOB_ACU_PRICE_MINOR=1 (1 penny per ACU), a price that already includes the 4× markup over
+  // the provider's cost. When set, it is used instead of markup × provider token rates.
+  const acuPriceMinor = int(env.OPENNJOB_ACU_PRICE_MINOR, 0, 0, 1_000_000);
+  if (/^[A-Z]{3}$/.test(billingCurrency) && (acuPriceMinor > 0 || (inputMinor > 0 && outputMinor > 0))) {
+    config.rateCard = {
+      inputPerMillionMinor: inputMinor,
+      outputPerMillionMinor: outputMinor,
+      currency: billingCurrency,
+      markup,
+      ...(acuPriceMinor > 0 ? { acuPriceMinor } : {}),
+    };
   }
   const operatorEmail = (env.OPENNJOB_OPERATOR_EMAIL ?? '').trim().toLowerCase();
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(operatorEmail)) config.operatorEmail = operatorEmail;
@@ -485,7 +495,10 @@ export function createDefaultDeps(env: Env = process.env, fetchFn: FetchLike = t
   const stripeAppUrl = config.brand?.appUrl ?? '';
   if (stripeKey && stripeWebhookSecret) {
     if (/^https?:\/\//.test(stripeAppUrl)) {
-      deps.payments = new StripeGateway({ secretKey: stripeKey, webhookSecret: stripeWebhookSecret, appUrl: stripeAppUrl });
+      const feePercentRaw = Number((env.OPENNJOB_STRIPE_FEE_PERCENT ?? '').trim());
+      const feePercent = Number.isFinite(feePercentRaw) && feePercentRaw >= 0 && feePercentRaw < 100 ? feePercentRaw : 0;
+      const feeFixedMinor = int(env.OPENNJOB_STRIPE_FEE_FIXED_MINOR, 0, 0, 1_000_000);
+      deps.payments = new StripeGateway({ secretKey: stripeKey, webhookSecret: stripeWebhookSecret, appUrl: stripeAppUrl, feePercent, feeFixedMinor });
     } else {
       logger.warn({ msg: 'Stripe keys are set but OPENNJOB_APP_URL is not an absolute URL: top-ups stay operator-only.' });
     }

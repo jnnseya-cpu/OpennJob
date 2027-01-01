@@ -178,6 +178,7 @@ export interface BillingView {
   charging: boolean;
   currency: string | null;
   markup: number | null;
+  acuPriceMinor: number | null;
   balanceMinor: number;
   entries: { id: string; kind: string; amountMinor: number; currency: string; reference: string; at: string }[];
 }
