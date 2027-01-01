@@ -1,0 +1,122 @@
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { CurrentUser } from './auth.guard';
+import { CareerService } from './career.service';
+import { ZodPipe } from './schemas';
+import {
+  captureOpportunitySchema,
+  createCampaignSchema,
+  createClaimSchema,
+  milestoneSchema,
+  pursueSchema,
+  saveRevisionSchema,
+  updateCampaignSchema,
+  updateClaimSchema,
+} from './career.schemas';
+import type {
+  CaptureOpportunityInput,
+  CreateCampaignInput,
+  CreateClaimInput,
+  MilestoneInput,
+  PursueInput,
+  SaveRevisionInput,
+  UpdateCampaignInput,
+  UpdateClaimInput,
+} from './career.schemas';
+
+/**
+ * Job Hunter OS career routes (Phase 1). Every handler is protected by the global AccessTokenGuard
+ * and reads the subject with @CurrentUser() — no route accepts a userId from a body, query or path.
+ * When the feature flag is off, the service throws NotFoundException, so these routes behave as if
+ * they do not exist. Each route is covered by apps/api/test/isolation.test.ts.
+ */
+@Controller('career')
+export class CareerController {
+  constructor(@Inject(CareerService) private readonly service: CareerService) {}
+
+  @Get('campaign')
+  getCampaign(@CurrentUser() userId: string) {
+    return this.service.getState(userId);
+  }
+
+  @Post('campaign')
+  @HttpCode(201)
+  createCampaign(@CurrentUser() userId: string, @Body(new ZodPipe(createCampaignSchema)) body: CreateCampaignInput) {
+    return this.service.createCampaign(userId, body);
+  }
+
+  @Put('campaign/:id')
+  updateCampaign(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(updateCampaignSchema)) body: UpdateCampaignInput) {
+    return this.service.updateCampaign(userId, id, body);
+  }
+
+  @Post('campaign/:id/pause')
+  @HttpCode(200)
+  pauseCampaign(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.pauseCampaign(userId, id);
+  }
+
+  @Get('evidence')
+  evidence(@CurrentUser() userId: string) {
+    return this.service.listEvidence(userId);
+  }
+
+  @Post('evidence/revision')
+  @HttpCode(201)
+  saveRevision(@CurrentUser() userId: string, @Body(new ZodPipe(saveRevisionSchema)) body: SaveRevisionInput) {
+    return this.service.saveRevision(userId, body);
+  }
+
+  @Post('evidence/claims')
+  @HttpCode(201)
+  createClaim(@CurrentUser() userId: string, @Body(new ZodPipe(createClaimSchema)) body: CreateClaimInput) {
+    return this.service.createClaim(userId, body);
+  }
+
+  @Put('evidence/claims/:id')
+  updateClaim(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(updateClaimSchema)) body: UpdateClaimInput) {
+    return this.service.updateClaim(userId, id, body);
+  }
+
+  @Get('opportunities')
+  opportunities(@CurrentUser() userId: string) {
+    return this.service.listOpportunities(userId);
+  }
+
+  @Post('opportunities/capture')
+  @HttpCode(201)
+  capture(@CurrentUser() userId: string, @Body(new ZodPipe(captureOpportunitySchema)) body: CaptureOpportunityInput) {
+    return this.service.captureOpportunity(userId, body);
+  }
+
+  @Get('opportunities/:id')
+  opportunity(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.getOpportunity(userId, id);
+  }
+
+  @Get('opportunities/:id/duplicates')
+  duplicates(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.duplicatesOf(userId, id);
+  }
+
+  @Post('opportunities/:id/pursue')
+  @HttpCode(201)
+  pursue(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(pursueSchema)) body: PursueInput) {
+    return this.service.pursue(userId, id, body);
+  }
+
+  @Get('application-links')
+  links(@CurrentUser() userId: string) {
+    return this.service.listApplicationLinks(userId);
+  }
+
+  @Post('application-links/:id/milestone')
+  @HttpCode(201)
+  milestone(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(milestoneSchema)) body: MilestoneInput) {
+    return this.service.recordMilestone(userId, id, body);
+  }
+
+  @Get('application-links/:id/timeline')
+  timeline(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.timeline(userId, id);
+  }
+}

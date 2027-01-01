@@ -9,16 +9,16 @@ See `docs/JOB-HUNTER-OS.md` (spec) and `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md` (Pha
 
 | Req | Implementation (files) | Tests | Status |
 |---|---|---|---|
-| JH-01 Campaign control | — | — | pending |
-| JH-02 Evidence vault | — | — | pending |
-| JH-03 Positioning/tracks | — | — | pending |
-| JH-04 Opportunity radar/capture | — | — | pending |
-| JH-05 Normalise/dedupe/freshness | — | — | pending |
-| JH-06 Two scores | — | — | pending |
-| JH-07 Vacancy intelligence | — | — | pending |
-| JH-08 Employer watchlist | — | — | pending |
-| JH-09 Application Studio | — | — | pending |
-| JH-10 Campaign timeline | — | — | pending |
+| JH-01 Campaign control | `career.service.ts` (createCampaign/updateCampaign/pauseCampaign), `011_career_campaign.sql`, web `campaign/page.tsx` | `career.test.ts`, `repository.contract.ts`, `isolation.test.ts` | done (Phase 1) |
+| JH-02 Evidence vault | `career.service.ts` (saveRevision/createClaim/updateClaim), `career-types.ts` | `career.test.ts` (idempotent revision; independently_verified rejected), contract | done (Phase 1; AI claim extraction is Phase 2) |
+| JH-03 Positioning/tracks | — | — | pending (Phase 2) |
+| JH-04 Opportunity radar/capture | `career.service.ts` (captureOpportunity), `career.ts` (canonicalOpportunityKey) | `career.test.ts`, `career.test.ts` (core) | done (Phase 1; manual + link capture; live radar is Phase 2) |
+| JH-05 Normalise/dedupe/freshness | `career.ts` (normaliseUrl/fingerprint/duplicateRelation/deriveFreshness) | `packages/core/test/career.test.ts` (18), `career.test.ts` dedupe | done (Phase 1) |
+| JH-06 Two scores | — | — | pending (Phase 2) |
+| JH-07 Vacancy intelligence | — | — | pending (Phase 2) |
+| JH-08 Employer watchlist | — | — | pending (Phase 4) |
+| JH-09 Application Studio | — | — | pending (Phase 2) |
+| JH-10 Campaign timeline | `career.service.ts` (pursue/recordMilestone/timeline), application links | `career.test.ts` (link + idempotent milestone), contract, isolation | done (Phase 1; platform route binds an owned application, no submission fork) |
 | JH-11 Relationship CRM | — | — | pending |
 | JH-12 Follow-up scheduler | — | — | pending |
 | JH-13 Interview Room | — | — | pending |
@@ -32,29 +32,29 @@ See `docs/JOB-HUNTER-OS.md` (spec) and `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md` (Pha
 | ID | Test | Status |
 |---|---|---|
 | JH-T01 | Baseline build/typecheck/Vitest/E2E | done (Phase 0: build/typecheck/vitest pass; pg not runnable in sandbox; e2e deferred) |
-| JH-T02 | Feature off → everything unchanged | pending |
-| JH-T03 | Existing user enables campaign, lazy migration | pending |
+| JH-T02 | Feature off → everything unchanged | done (Phase 1: `isolation.test.ts` "career routes are invisible when the feature flag is off" → 404; export shape unchanged by `account.test.ts`) |
+| JH-T03 | Existing user enables campaign, lazy migration | done (Phase 1: flag flips routes on; `011` is additive `CREATE TABLE IF NOT EXISTS`, no backfill) |
 | JH-T04 | Existing 80% agent rule unchanged | pending |
 | JH-T05 | Original modes/auth/caps unchanged | pending |
-| JH-T06 | Every new private route isolation | pending |
-| JH-T07 | Both repository implementations | pending |
+| JH-T06 | Every new private route isolation | done (Phase 1: all 16 career routes named and checked in `isolation.test.ts`; "this file names every route" guards completeness) |
+| JH-T07 | Both repository implementations | done (Phase 1: career methods in InMemory + Postgres; `repository.contract.ts` runs against both — Postgres arm skipped in sandbox, see JH-T09) |
 | JH-T08 | Upgrade existing SQL DB, idempotent | pending |
 | JH-T09 | Real PostgreSQL suite | blocked (no PostgreSQL in sandbox; run on pg env before gate) |
 | JH-T10 | CV parser + claim extraction | pending |
-| JH-T11 | Evidence claim fabrication rejected | pending |
-| JH-T12 | CV revision invalidation | pending |
+| JH-T11 | Evidence claim fabrication rejected | done (Phase 1: schema excludes `independently_verified`; `career.test.ts` asserts 400) |
+| JH-T12 | CV revision invalidation | done (Phase 1: immutable revisions, content-hash dedupe, claims carry `revisionId`; full stale-propagation is Phase 2) |
 | JH-T13 | Credential/security question policy unchanged | pending |
 | JH-T14 | Source terms gate | pending |
 | JH-T15 | Source error/empty states | pending |
-| JH-T16 | Pasted vacancy private/manual | pending |
+| JH-T16 | Pasted vacancy private/manual | done (Phase 1: captured opportunities are per-user, `source_type` paste/link/manual_lead, never a shared catalogue entry; isolation test covers cross-user) |
 | JH-T17 | SSRF/harmful URL blocked | pending |
-| JH-T18 | Cross-source duplicates | pending |
-| JH-T19 | Duplicate existing application | pending |
+| JH-T18 | Cross-source duplicates | done (Phase 1: `canonicalOpportunityKey` + `duplicateRelation` same/possible/distinct; core + API dedupe tests) |
+| JH-T19 | Duplicate existing application | done (Phase 1: `pursue` refuses linking an application already linked; one link per opportunity) |
 | JH-T20 | Missing compensation unknown | pending |
 | JH-T21 | Priority-score calculation | pending |
 | JH-T22 | Fair matching | pending |
 | JH-T23 | Job revision stale | pending |
-| JH-T24 | Signal-only lead | pending |
+| JH-T24 | Signal-only lead | done (Phase 1: a `manual_lead` capture is `signal_only`; `pursue` refuses it — "no vacancy to apply to") |
 | JH-T25 | Malicious advert/doc instructions | pending |
 | JH-T26 | Draft quality/trace | pending |
 | JH-T27 | PDF/document output | pending |

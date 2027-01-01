@@ -2,6 +2,7 @@ import type { Admin, Application, DomainEvent, Job, Notification, NotificationDe
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
+import type { ApplicationLink, Campaign, CampaignMilestone, CvRevision, EvidenceClaim, OpportunityRecord } from './career-types';
 
 /** Thrown by createUser when the email address already has an account. */
 export class EmailTakenError extends Error {
@@ -101,6 +102,43 @@ export interface Repository {
   /** Removes a person's whole ledger (account deletion). */
   deleteCreditForUser(userId: string): Promise<void>;
 
+  // ----- Job Hunter OS career campaign (additive, all per user; spec docs/JOB-HUNTER-OS.md) -----
+  // Every method is scoped by userId. `save*` inserts or replaces by id. Encrypted free text is
+  // handled inside the Postgres implementation; InMemory stores the decrypted domain objects.
+  getActiveCampaign(userId: string): Promise<Campaign | undefined>;
+  getCampaign(userId: string, id: string): Promise<Campaign | undefined>;
+  listCampaigns(userId: string): Promise<Campaign[]>;
+  saveCampaign(campaign: Campaign): Promise<void>;
+
+  /** Newest revision first. */
+  listCvRevisions(userId: string): Promise<CvRevision[]>;
+  getCvRevision(userId: string, id: string): Promise<CvRevision | undefined>;
+  findCvRevisionByHash(userId: string, contentHash: string): Promise<CvRevision | undefined>;
+  saveCvRevision(revision: CvRevision): Promise<void>;
+
+  listEvidenceClaims(userId: string): Promise<EvidenceClaim[]>;
+  getEvidenceClaim(userId: string, claimId: string): Promise<EvidenceClaim | undefined>;
+  saveEvidenceClaim(claim: EvidenceClaim): Promise<void>;
+
+  listOpportunities(userId: string): Promise<OpportunityRecord[]>;
+  getOpportunity(userId: string, id: string): Promise<OpportunityRecord | undefined>;
+  findOpportunityByCanonicalKey(userId: string, campaignId: string, canonicalKey: string): Promise<OpportunityRecord | undefined>;
+  saveOpportunity(opportunity: OpportunityRecord): Promise<void>;
+
+  listApplicationLinks(userId: string): Promise<ApplicationLink[]>;
+  getApplicationLink(userId: string, id: string): Promise<ApplicationLink | undefined>;
+  findApplicationLinkByApplication(userId: string, applicationId: string): Promise<ApplicationLink | undefined>;
+  findApplicationLinkByOpportunity(userId: string, opportunityId: string): Promise<ApplicationLink | undefined>;
+  saveApplicationLink(link: ApplicationLink): Promise<void>;
+
+  /** All milestones for the user, or just one link's, oldest first. */
+  listMilestones(userId: string, applicationLinkId?: string): Promise<CampaignMilestone[]>;
+  findMilestoneBySourceEvent(userId: string, sourceEventId: string): Promise<CampaignMilestone | undefined>;
+  saveMilestone(milestone: CampaignMilestone): Promise<void>;
+
+  /** Removes every career-campaign row for the user (account deletion; InMemory uses it in deleteUser). */
+  deleteCareerDataForUser(userId: string): Promise<void>;
+
   // ----- platform administrators (a separate identity realm; not users, not personal data) -----
   /** Rejects with EmailTakenError when another admin already holds the email. */
   createAdmin(admin: Admin): Promise<void>;
@@ -153,6 +191,12 @@ export class InMemoryRepository implements Repository {
   private readonly screening = new Map<string, ScreeningAnswers>();
   private readonly authorisations = new Map<string, StandingAuthorisation>();
   private readonly creditEntries: CreditEntry[] = [];
+  private readonly campaigns = new Map<string, Campaign>();
+  private readonly cvRevisions = new Map<string, CvRevision>();
+  private readonly evidenceClaims = new Map<string, EvidenceClaim>();
+  private readonly opportunities = new Map<string, OpportunityRecord>();
+  private readonly applicationLinks = new Map<string, ApplicationLink>();
+  private readonly milestones: CampaignMilestone[] = [];
   private readonly admins = new Map<string, Admin>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
@@ -184,6 +228,7 @@ export class InMemoryRepository implements Repository {
     this.screening.delete(userId);
     this.authorisations.delete(userId);
     for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
+    await this.deleteCareerDataForUser(userId);
     return existed;
   }
   async ping() {
@@ -346,6 +391,100 @@ export class InMemoryRepository implements Repository {
   }
   async deleteCreditForUser(userId: string) {
     for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
+  }
+
+  // ----- Job Hunter OS career campaign -----
+  async getActiveCampaign(userId: string) {
+    return [...this.campaigns.values()].find((c) => c.userId === userId && c.status === 'active');
+  }
+  async getCampaign(userId: string, id: string) {
+    const c = this.campaigns.get(id);
+    return c && c.userId === userId ? c : undefined;
+  }
+  async listCampaigns(userId: string) {
+    return [...this.campaigns.values()].filter((c) => c.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async saveCampaign(campaign: Campaign) {
+    this.campaigns.set(campaign.id, { ...campaign });
+  }
+
+  async listCvRevisions(userId: string) {
+    return [...this.cvRevisions.values()].filter((r) => r.userId === userId).sort((a, b) => b.revisionNo - a.revisionNo);
+  }
+  async getCvRevision(userId: string, id: string) {
+    const r = this.cvRevisions.get(id);
+    return r && r.userId === userId ? r : undefined;
+  }
+  async findCvRevisionByHash(userId: string, contentHash: string) {
+    return [...this.cvRevisions.values()].find((r) => r.userId === userId && r.contentHash === contentHash);
+  }
+  async saveCvRevision(revision: CvRevision) {
+    this.cvRevisions.set(revision.id, { ...revision });
+  }
+
+  async listEvidenceClaims(userId: string) {
+    return [...this.evidenceClaims.values()].filter((c) => c.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async getEvidenceClaim(userId: string, claimId: string) {
+    const c = this.evidenceClaims.get(claimId);
+    return c && c.userId === userId ? c : undefined;
+  }
+  async saveEvidenceClaim(claim: EvidenceClaim) {
+    this.evidenceClaims.set(claim.claimId, { ...claim, value: { ...claim.value } });
+  }
+
+  async listOpportunities(userId: string) {
+    return [...this.opportunities.values()].filter((o) => o.userId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+  async getOpportunity(userId: string, id: string) {
+    const o = this.opportunities.get(id);
+    return o && o.userId === userId ? o : undefined;
+  }
+  async findOpportunityByCanonicalKey(userId: string, campaignId: string, canonicalKey: string) {
+    return [...this.opportunities.values()].find((o) => o.userId === userId && o.campaignId === campaignId && o.canonicalKey === canonicalKey);
+  }
+  async saveOpportunity(opportunity: OpportunityRecord) {
+    this.opportunities.set(opportunity.id, { ...opportunity, snapshot: { ...opportunity.snapshot } });
+  }
+
+  async listApplicationLinks(userId: string) {
+    return [...this.applicationLinks.values()].filter((l) => l.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async getApplicationLink(userId: string, id: string) {
+    const l = this.applicationLinks.get(id);
+    return l && l.userId === userId ? l : undefined;
+  }
+  async findApplicationLinkByApplication(userId: string, applicationId: string) {
+    return [...this.applicationLinks.values()].find((l) => l.userId === userId && l.applicationId === applicationId);
+  }
+  async findApplicationLinkByOpportunity(userId: string, opportunityId: string) {
+    return [...this.applicationLinks.values()].find((l) => l.userId === userId && l.opportunityId === opportunityId);
+  }
+  async saveApplicationLink(link: ApplicationLink) {
+    this.applicationLinks.set(link.id, { ...link });
+  }
+
+  async listMilestones(userId: string, applicationLinkId?: string) {
+    return this.milestones
+      .filter((m) => m.userId === userId && (applicationLinkId === undefined || m.applicationLinkId === applicationLinkId))
+      .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+  }
+  async findMilestoneBySourceEvent(userId: string, sourceEventId: string) {
+    return this.milestones.find((m) => m.userId === userId && m.sourceEventId === sourceEventId);
+  }
+  async saveMilestone(milestone: CampaignMilestone) {
+    const i = this.milestones.findIndex((m) => m.id === milestone.id);
+    if (i >= 0) this.milestones[i] = { ...milestone };
+    else this.milestones.push({ ...milestone });
+  }
+
+  async deleteCareerDataForUser(userId: string) {
+    for (const [id, c] of this.campaigns) if (c.userId === userId) this.campaigns.delete(id);
+    for (const [id, r] of this.cvRevisions) if (r.userId === userId) this.cvRevisions.delete(id);
+    for (const [id, c] of this.evidenceClaims) if (c.userId === userId) this.evidenceClaims.delete(id);
+    for (const [id, o] of this.opportunities) if (o.userId === userId) this.opportunities.delete(id);
+    for (const [id, l] of this.applicationLinks) if (l.userId === userId) this.applicationLinks.delete(id);
+    for (let i = this.milestones.length - 1; i >= 0; i -= 1) if (this.milestones[i]?.userId === userId) this.milestones.splice(i, 1);
   }
 
   async createAdmin(admin: Admin) {

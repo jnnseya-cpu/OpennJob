@@ -1,0 +1,280 @@
+/**
+ * Job Hunter OS — additive candidate-side career campaign types (spec: docs/JOB-HUNTER-OS.md).
+ *
+ * These are a private, per-user sidecar on top of the existing OpenNJob domain. They never
+ * replace Profile, Job, Application, the match score or the safety policy. Every record is
+ * keyed by userId and scoped by the authenticated subject. Sensitive free text (CV text,
+ * evidence, private captured adverts, notes) is encrypted at rest by the repository layer;
+ * the types here are the decrypted domain shape the services work with.
+ *
+ * Phase 1 covers campaigns (JH-01), the evidence vault (JH-02), manual opportunity capture
+ * and dedupe/freshness (JH-04/05) and the application-link timeline (JH-10). Later phases add
+ * the priority score, documents, CRM, tasks, interviews, offers and analytics.
+ */
+
+// ----- JH-01 campaign -----------------------------------------------------------------
+
+export type CampaignStatus = 'draft' | 'active' | 'paused' | 'completed' | 'archived';
+export const CAMPAIGN_STATUSES: readonly CampaignStatus[] = ['draft', 'active', 'paused', 'completed', 'archived'];
+
+export type CampaignGoal = 'fast_return' | 'advancement' | 'contract_interim' | 'transition';
+export const CAMPAIGN_GOALS: readonly CampaignGoal[] = ['fast_return', 'advancement', 'contract_interim', 'transition'];
+
+/**
+ * A candidate's private campaign. Reuses `Profile.preferences` and the passport as canonical;
+ * these fields supplement them. `configVersion` gives optimistic-concurrency checks
+ * (`expectedVersion`) so a stale client cannot silently overwrite. Nothing here changes the
+ * existing min-score, auto threshold or standing authorisation — those stay separate and are
+ * shown to the candidate as distinct controls.
+ */
+export interface Campaign {
+  id: string;
+  userId: string;
+  status: CampaignStatus;
+  goal: CampaignGoal;
+  /** IANA timezone, e.g. "Europe/London". Used for working-day reminders (Phase 3). */
+  timezone: string;
+  /** ISO weekday numbers 1 (Mon) .. 7 (Sun) the candidate treats as working days. */
+  workingDays: number[];
+  /** Add-on daily targets; advisory, never the existing application limit. */
+  dailyApplicationTarget: number;
+  dailyContactTarget: number;
+  /** Add-on tasks the candidate has enabled. No background AI spend when a flag is off or the campaign is paused. */
+  enabledTasks: { reminders: boolean; weeklyReview: boolean; planning: boolean };
+  /** Candidate-stated hard constraints (e.g. "no relocation"). Advisory to priority; never a hiring determination. */
+  hardConstraints: string[];
+  /** Bumped on every approved change; clients pass it back as expectedVersion. */
+  configVersion: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ----- JH-02 evidence vault -----------------------------------------------------------
+
+export type CvRevisionOrigin = 'profile' | 'paste' | 'upload';
+export type CvRevisionState = 'draft' | 'confirmed';
+
+/**
+ * An immutable snapshot of the candidate's master CV text at a point in time. `Profile.cvText`
+ * stays the master for the old flows; these revisions let the campaign freeze exactly what a
+ * submitted document was built from, and detect when later edits make analysis stale.
+ */
+export interface CvRevision {
+  id: string;
+  userId: string;
+  revisionNo: number;
+  cvText: string;
+  /** SHA-256 of the normalised text; dedupes a no-op snapshot. */
+  contentHash: string;
+  origin: CvRevisionOrigin;
+  sourceLocator?: string;
+  supersedesId?: string;
+  confirmationState: CvRevisionState;
+  createdAt: string;
+}
+
+export type EvidenceClaimKind = 'role' | 'project' | 'education' | 'skill' | 'language' | 'achievement' | 'positioning';
+export const EVIDENCE_CLAIM_KINDS: readonly EvidenceClaimKind[] = ['role', 'project', 'education', 'skill', 'language', 'achievement', 'positioning'];
+
+/**
+ * Verification lifecycle. `independently_verified` is only set when a genuine authorised source
+ * or process exists — candidate self-confirmation is NOT independent verification (JH-T11).
+ */
+export type EvidenceVerificationState =
+  | 'extracted_unreviewed'
+  | 'self_confirmed'
+  | 'document_supported'
+  | 'independently_verified'
+  | 'disputed'
+  | 'retired';
+export const EVIDENCE_VERIFICATION_STATES: readonly EvidenceVerificationState[] = [
+  'extracted_unreviewed',
+  'self_confirmed',
+  'document_supported',
+  'independently_verified',
+  'disputed',
+  'retired',
+];
+
+export type EvidenceConfidence = 'low' | 'medium' | 'high';
+
+/**
+ * A single, structured, candidate-reviewable claim from a reviewed CV revision or a supplied
+ * document/note. `value` is a structured object (stored encrypted as JSON). Never a declaration:
+ * convictions, clearance, health, safeguarding and fitness-to-practise stay in the passport /
+ * own-answers and are never copied here.
+ */
+export interface EvidenceClaim {
+  claimId: string;
+  userId: string;
+  /** The CV revision (or other evidence reference) this claim came from. */
+  revisionId: string;
+  kind: EvidenceClaimKind;
+  /** Structured claim payload; shape depends on kind. Encrypted at rest. */
+  value: Record<string, unknown>;
+  /** Verbatim evidence snippet or the candidate's own note. Encrypted at rest. */
+  evidenceSnippet?: string;
+  /** Where in the source the evidence is (e.g. "cv:paragraph:3"). Not personal data. */
+  sourceLocator?: string;
+  verificationState: EvidenceVerificationState;
+  confidence?: EvidenceConfidence;
+  confirmedAt?: string;
+  /** The claimId this one supersedes (a correction), if any. */
+  supersedes?: string;
+  /** True when the claim holds sensitive information the candidate marked confidential. */
+  sensitive: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ----- JH-04 / JH-05 opportunity capture, dedupe, freshness ---------------------------
+
+export type OpportunitySourceType = 'platform' | 'link' | 'paste' | 'manual_lead' | 'employer_board' | 'alert';
+export const OPPORTUNITY_SOURCE_TYPES: readonly OpportunitySourceType[] = ['platform', 'link', 'paste', 'manual_lead', 'employer_board', 'alert'];
+
+export type OpportunityFreshness =
+  | 'verified_live'
+  | 'first_seen'
+  | 'stale_unverified'
+  | 'expired'
+  | 'closed'
+  | 'unavailable'
+  | 'source_blocked'
+  | 'signal_only';
+export const OPPORTUNITY_FRESHNESS: readonly OpportunityFreshness[] = [
+  'verified_live',
+  'first_seen',
+  'stale_unverified',
+  'expired',
+  'closed',
+  'unavailable',
+  'source_blocked',
+  'signal_only',
+];
+
+export type OpportunityStatus = 'captured' | 'qualified' | 'review' | 'blocked' | 'signal_only' | 'pursued' | 'archived' | 'expired' | 'closed';
+export const OPPORTUNITY_STATUSES: readonly OpportunityStatus[] = ['captured', 'qualified', 'review', 'blocked', 'signal_only', 'pursued', 'archived', 'expired', 'closed'];
+
+/**
+ * A candidate's private view of a vacancy they are pursuing or considering. May reference a
+ * canonical shared Job (`jobId`) or be a wholly manual capture (paste/link/lead). The private
+ * snapshot (full description, salary text, capture notes) is encrypted; the display/dedup fields
+ * are plain so the radar can list and deduplicate without decrypting every row.
+ */
+export interface OpportunitySnapshot {
+  /** Full advert description as captured. Encrypted at rest. */
+  description?: string;
+  /** Salary/rate as written (free text, may be absent). Encrypted at rest. */
+  salaryText?: string;
+  /** The candidate's own private capture notes. Encrypted at rest. */
+  notes?: string;
+  /** How it was captured (e.g. "pasted by candidate", "from saved job"). Encrypted at rest. */
+  captureProvenance?: string;
+}
+
+export interface OpportunityRecord {
+  id: string;
+  userId: string;
+  campaignId: string;
+  /** Canonical shared Job id when safely resolved; null for a manual-only capture. */
+  jobId: string | null;
+  sourceType: OpportunitySourceType;
+  /** The source URL or reference, when supplied. Not highly sensitive; used for dedupe/redirect. */
+  sourceRef?: string;
+  /** Conservative dedupe key (see canonicalOpportunityKey). */
+  canonicalKey: string;
+  title: string;
+  employer: string;
+  location?: string;
+  /** Distinguish a recruitment agency advert from the end employer, when known. */
+  agency?: string;
+  snapshot: OpportunitySnapshot;
+  postedAt?: string;
+  closingAt?: string;
+  firstSeenAt: string;
+  lastVerifiedAt?: string;
+  freshness: OpportunityFreshness;
+  status: OpportunityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ----- JH-10 application link + milestone timeline ------------------------------------
+
+export type ApplicationLinkRoute = 'platform' | 'manual';
+
+/**
+ * Binds a candidate's opportunity to either a canonical OpenNJob application (`applicationId`)
+ * or an external manual record (`externalRef`). It never creates a second application engine: the
+ * existing application service stays the authority for real status and receipts.
+ */
+export interface ApplicationLink {
+  id: string;
+  userId: string;
+  opportunityId: string;
+  /** Canonical OpenNJob application id, when pursued through the platform. */
+  applicationId: string | null;
+  /** A candidate-reported external application reference, when applied off-platform. */
+  externalRef: string | null;
+  openingReason: string;
+  routeType: ApplicationLinkRoute;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Additive campaign milestones — they annotate, never drive, the existing application state machine. */
+export type MilestoneType =
+  | 'opportunity_saved'
+  | 'analysis_completed'
+  | 'pack_ready'
+  | 'candidate_approved'
+  | 'submission_reported'
+  | 'receipt_confirmed'
+  | 'recruiter_screen'
+  | 'interview_scheduled'
+  | 'interview_completed'
+  | 'final_stage'
+  | 'offer_received'
+  | 'offer_declined'
+  | 'offer_accepted'
+  | 'start_confirmed'
+  | 'rejected'
+  | 'withdrawn'
+  | 'on_hold';
+export const MILESTONE_TYPES: readonly MilestoneType[] = [
+  'opportunity_saved',
+  'analysis_completed',
+  'pack_ready',
+  'candidate_approved',
+  'submission_reported',
+  'receipt_confirmed',
+  'recruiter_screen',
+  'interview_scheduled',
+  'interview_completed',
+  'final_stage',
+  'offer_received',
+  'offer_declined',
+  'offer_accepted',
+  'start_confirmed',
+  'rejected',
+  'withdrawn',
+  'on_hold',
+];
+
+export type MilestoneSource = 'candidate_reported' | 'canonical' | 'system';
+
+export interface CampaignMilestone {
+  id: string;
+  userId: string;
+  applicationLinkId: string;
+  eventType: MilestoneType;
+  occurredAt: string;
+  sourceType: MilestoneSource;
+  /** The canonical event id when derived from a platform event; unique per user to dedupe. */
+  sourceEventId?: string;
+  /** Optional free-text note. Encrypted at rest. */
+  note?: string;
+  supersedesId?: string;
+  createdAt: string;
+}

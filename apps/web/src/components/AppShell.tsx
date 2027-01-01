@@ -84,6 +84,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [unverified, setUnverified] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState('');
+  // Job Hunter OS command centre: the tab appears only when the server has the feature enabled
+  // (GET /career/campaign answers 200; it is 404 when the flag is off).
+  const [campaignEnabled, setCampaignEnabled] = useState(false);
   // True once the person has an explicit pack choice (stored, or set this session). Until then the
   // pack follows their industries, so OpennJob adapts to each user without them picking anything.
   const packChosen = useRef(false);
@@ -130,6 +133,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     api<{ bar: { bar: number } }>('/agent/interview-rates')
       .then((r) => setThreshold(r.bar.bar))
       .catch(() => undefined);
+    api<{ enabled: boolean }>('/career/campaign')
+      .then(() => setCampaignEnabled(true))
+      .catch(() => setCampaignEnabled(false));
   }, []);
 
   async function resendVerification() {
@@ -245,7 +251,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {signedIn && !isPublic ? (
             <nav className="tabs" aria-label="Sections">
               <div>
-                {TABS.map(([href, label]) => (
+                {(campaignEnabled ? ([...TABS.slice(0, 3), ['/campaign', 'Campaign'] as [string, string], ...TABS.slice(3)]) : TABS).map(([href, label]) => (
                   <Link key={href} href={`${href}/`} aria-current={current === href ? 'page' : undefined}>
                     {label}
                     {href === '/tracker' && waiting > 0 ? (

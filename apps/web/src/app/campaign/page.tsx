@@ -1,0 +1,213 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api, errorText } from '../../lib/api';
+
+/**
+ * Job Hunter OS — the campaign command centre (Phase 1). A thin, honest view over the career routes:
+ * it starts and shows a campaign, snapshots the CV as an evidence revision, and captures and lists
+ * opportunities with their freshness. It never submits anything to an employer and never answers a
+ * declaration; it reuses the same API client and session as the rest of the app. The whole page is
+ * only reachable when the server has the feature enabled (the route 404s otherwise).
+ */
+
+type Campaign = {
+  id: string;
+  status: string;
+  goal: string;
+  timezone: string;
+  dailyApplicationTarget: number;
+  dailyContactTarget: number;
+  configVersion: number;
+};
+type State = { enabled: boolean; campaign: Campaign | null; existingMinScore: number | null };
+type Revision = { id: string; revisionNo: number; confirmationState: string; createdAt: string };
+type Claim = { claimId: string; kind: string; verificationState: string };
+type Evidence = { revisions: Revision[]; claims: Claim[]; activeRevision: Revision | null };
+type Opportunity = {
+  id: string;
+  title: string;
+  employer: string;
+  location?: string;
+  sourceType: string;
+  freshness: string;
+  status: string;
+  createdAt: string;
+};
+
+const GOALS: [string, string][] = [
+  ['fast_return', 'Back into work quickly'],
+  ['advancement', 'A step up'],
+  ['contract_interim', 'Contract or interim'],
+  ['transition', 'Change direction'],
+];
+const GOAL_LABEL = Object.fromEntries(GOALS);
+const FRESHNESS_LABEL: Record<string, string> = {
+  verified_live: 'Verified live',
+  first_seen: 'Newly captured',
+  stale_unverified: 'Not re-checked',
+  expired: 'Expired',
+  closed: 'Closed',
+  unavailable: 'Unavailable',
+  source_blocked: 'Source blocked',
+  signal_only: 'Lead only',
+};
+
+export default function CampaignPage() {
+  const [state, setState] = useState<State | null>(null);
+  const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const [opps, setOpps] = useState<Opportunity[]>([]);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Start-campaign form
+  const [goal, setGoal] = useState('fast_return');
+  const [dailyApps, setDailyApps] = useState(4);
+
+  // Evidence form
+  const [cvText, setCvText] = useState('');
+
+  // Capture form
+  const [capTitle, setCapTitle] = useState('');
+  const [capEmployer, setCapEmployer] = useState('');
+  const [capRef, setCapRef] = useState('');
+  const [capNote, setCapNote] = useState('');
+
+  const load = useCallback(async () => {
+    setErr('');
+    try {
+      const s = await api<State>('/career/campaign');
+      setState(s);
+      const [ev, list] = await Promise.all([api<Evidence>('/career/evidence'), api<Opportunity[]>('/career/opportunities')]);
+      setEvidence(ev);
+      setOpps(list);
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setErr('');
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const startCampaign = () =>
+    run(() => api('/career/campaign', { method: 'POST', body: { goal, dailyApplicationTarget: Number(dailyApps) } }));
+  const pauseCampaign = () => state?.campaign && run(() => api(`/career/campaign/${state.campaign!.id}/pause`, { method: 'POST', body: {} }));
+  const saveRevision = () =>
+    cvText.trim() && run(async () => { await api('/career/evidence/revision', { method: 'POST', body: { cvText, origin: 'paste', confirm: true } }); setCvText(''); });
+  const capture = () =>
+    capTitle.trim() && capEmployer.trim() &&
+    run(async () => {
+      await api('/career/opportunities/capture', {
+        method: 'POST',
+        body: { title: capTitle, employer: capEmployer, sourceRef: capRef || undefined, description: capNote || undefined },
+      });
+      setCapTitle('');
+      setCapEmployer('');
+      setCapRef('');
+      setCapNote('');
+    });
+
+  if (!state) return <main className="page"><p>{err ? err : 'Loading your campaign…'}</p></main>;
+
+  return (
+    <main className="page">
+      <h1>Campaign</h1>
+      <p className="lede">
+        Your private command centre: a focused campaign, an evidence vault built from your own CV, and every opportunity you
+        capture in one place. OpennJob never submits anything for you here and never answers a declaration — that stays with you.
+      </p>
+      {err ? <p className="error" role="alert">{err}</p> : null}
+
+      {!state.campaign ? (
+        <section className="card">
+          <h2>Start a campaign</h2>
+          <label>
+            What are you aiming for?
+            <select value={goal} onChange={(e) => setGoal(e.target.value)}>
+              {GOALS.map(([id, label]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Applications a day to aim for
+            <input type="number" min={0} max={100} value={dailyApps} onChange={(e) => setDailyApps(Number(e.target.value))} />
+          </label>
+          <button className="primary" onClick={startCampaign} disabled={busy}>Start campaign</button>
+        </section>
+      ) : (
+        <section className="card">
+          <h2>{GOAL_LABEL[state.campaign.goal] ?? state.campaign.goal}</h2>
+          <p>
+            Status: <strong>{state.campaign.status}</strong> · aiming for {state.campaign.dailyApplicationTarget} applications a day.
+          </p>
+          {state.campaign.status === 'active' ? (
+            <button onClick={pauseCampaign} disabled={busy}>Pause campaign tasks</button>
+          ) : null}
+        </section>
+      )}
+
+      <section className="card">
+        <h2>Evidence vault</h2>
+        <p className="muted">Snapshot your CV as a confirmed revision. Claims are always yours to confirm; nothing is marked independently verified on your behalf.</p>
+        {evidence?.activeRevision ? (
+          <p>Latest revision: <strong>#{evidence.activeRevision.revisionNo}</strong> ({evidence.activeRevision.confirmationState}). {evidence.claims.length} claim(s) on file.</p>
+        ) : (
+          <p className="muted">No revision yet.</p>
+        )}
+        <label>
+          Paste your CV text
+          <textarea value={cvText} onChange={(e) => setCvText(e.target.value)} rows={5} placeholder="Paste the CV you want this campaign to build on…" />
+        </label>
+        <button onClick={saveRevision} disabled={busy || !cvText.trim()}>Save revision</button>
+        <p className="muted">Your profile CV stays the master — <Link href="/profile/">edit it here</Link>.</p>
+      </section>
+
+      <section className="card">
+        <h2>Opportunities</h2>
+        {!state.campaign ? (
+          <p className="muted">Start a campaign first to capture opportunities.</p>
+        ) : (
+          <>
+            <div className="grid">
+              <label>Job title<input value={capTitle} onChange={(e) => setCapTitle(e.target.value)} placeholder="e.g. Registered Nurse" /></label>
+              <label>Employer<input value={capEmployer} onChange={(e) => setCapEmployer(e.target.value)} placeholder="e.g. Example NHS Trust" /></label>
+              <label>Advert link (optional)<input value={capRef} onChange={(e) => setCapRef(e.target.value)} placeholder="https://…" /></label>
+              <label>Your note (optional)<input value={capNote} onChange={(e) => setCapNote(e.target.value)} placeholder="Why this one?" /></label>
+            </div>
+            <button onClick={capture} disabled={busy || !capTitle.trim() || !capEmployer.trim()}>Capture opportunity</button>
+          </>
+        )}
+        {opps.length ? (
+          <ul className="opplist">
+            {opps.map((o) => (
+              <li key={o.id}>
+                <strong>{o.title}</strong> — {o.employer}
+                {o.location ? ` · ${o.location}` : ''}
+                <span className="tag">{FRESHNESS_LABEL[o.freshness] ?? o.freshness}</span>
+                <span className="tag">{o.status}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Nothing captured yet.</p>
+        )}
+      </section>
+    </main>
+  );
+}

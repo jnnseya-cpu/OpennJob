@@ -246,3 +246,10 @@ main.narrow { max-width: 520px; width: 100%; margin-inline: auto; }
 .prose table.plain { border-collapse: collapse; width: 100%; font-size: 14px; }
 .prose table.plain th, .prose table.plain td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 .prose table.plain th { background: var(--accent-soft); color: var(--accent-ink); }
+
+/* Job Hunter OS command centre (campaign page). */
+.lede { color: var(--muted); max-width: 60ch; }
+.campaign-error, .error { color: var(--bad, #b00020); }
+.opplist { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.opplist li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.opplist .tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--accent-soft); color: var(--accent-ink); }

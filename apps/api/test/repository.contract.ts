@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailTakenError, SYSTEM_USER_ID, createSampleSource } from '@opennjob/core';
 import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, Repository, UsageMeter, UsageRecord, User } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CvRevision, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
 
 /**
  * THE REPOSITORY CONTRACT. One suite, run against every implementation of Repository
@@ -676,6 +677,137 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         await repo.createUser(again);
         expect(await repo.getUserByEmail(`${a}@example.org`)).toEqual(again);
         expect(await repo.getProfile(again.id)).toBeUndefined();
+      });
+    });
+
+    describe('career campaign (Job Hunter OS)', () => {
+      const campaign = (id: string, userId: string, over: Partial<Campaign> = {}): Campaign => ({
+        id,
+        userId,
+        status: 'active',
+        goal: 'fast_return',
+        timezone: 'Europe/London',
+        workingDays: [1, 2, 3, 4, 5],
+        dailyApplicationTarget: 4,
+        dailyContactTarget: 2,
+        enabledTasks: { reminders: true, weeklyReview: true, planning: true },
+        hardConstraints: [],
+        configVersion: 1,
+        createdAt: NOW,
+        updatedAt: NOW,
+        ...over,
+      });
+
+      it('stores and reads back a campaign, finds the active one, and scopes by user', async () => {
+        await repo.saveCampaign(campaign(`${a}-camp`, a));
+        expect(await repo.getCampaign(a, `${a}-camp`)).toEqual(campaign(`${a}-camp`, a));
+        expect((await repo.getActiveCampaign(a))?.id).toBe(`${a}-camp`);
+        // Another user never sees it, and has no active campaign of their own.
+        expect(await repo.getCampaign(b, `${a}-camp`)).toBeUndefined();
+        expect(await repo.getActiveCampaign(b)).toBeUndefined();
+      });
+
+      it('round-trips an encrypted CV revision and finds it by content hash', async () => {
+        const rev: CvRevision = {
+          id: `${a}-rev1`,
+          userId: a,
+          revisionNo: 1,
+          cvText: 'Fictional CV — Alex Doe (fictional), software engineer.',
+          contentHash: 'hash-1',
+          origin: 'paste',
+          confirmationState: 'confirmed',
+          createdAt: NOW,
+        };
+        await repo.saveCvRevision(rev);
+        expect(await repo.getCvRevision(a, `${a}-rev1`)).toEqual(rev);
+        expect((await repo.findCvRevisionByHash(a, 'hash-1'))?.id).toBe(`${a}-rev1`);
+        expect(await repo.findCvRevisionByHash(b, 'hash-1')).toBeUndefined();
+      });
+
+      it('round-trips an evidence claim with its encrypted structured value', async () => {
+        await repo.saveCvRevision({ id: `${a}-rev1`, userId: a, revisionNo: 1, cvText: 'x', contentHash: 'h', origin: 'paste', confirmationState: 'draft', createdAt: NOW });
+        const claim: EvidenceClaim = {
+          claimId: `${a}-claim1`,
+          userId: a,
+          revisionId: `${a}-rev1`,
+          kind: 'role',
+          value: { title: 'Engineer (fictional)', years: 3 },
+          verificationState: 'self_confirmed',
+          sensitive: false,
+          version: 1,
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveEvidenceClaim(claim);
+        expect(await repo.getEvidenceClaim(a, `${a}-claim1`)).toEqual(claim);
+        expect((await repo.listEvidenceClaims(a)).length).toBe(1);
+        expect(await repo.getEvidenceClaim(b, `${a}-claim1`)).toBeUndefined();
+      });
+
+      it('stores an opportunity, finds it by canonical key within a campaign, and scopes by user', async () => {
+        await repo.saveCampaign(campaign(`${a}-camp`, a));
+        const opp: OpportunityRecord = {
+          id: `${a}-opp1`,
+          userId: a,
+          campaignId: `${a}-camp`,
+          jobId: null,
+          sourceType: 'link',
+          sourceRef: 'https://careers.example.org/role/42',
+          canonicalKey: 'key-42',
+          title: 'Engineer (fictional)',
+          employer: 'Example Org (fictional)',
+          snapshot: { description: 'A fictional advert.' },
+          firstSeenAt: NOW,
+          freshness: 'first_seen',
+          status: 'captured',
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveOpportunity(opp);
+        expect(await repo.getOpportunity(a, `${a}-opp1`)).toEqual(opp);
+        expect((await repo.findOpportunityByCanonicalKey(a, `${a}-camp`, 'key-42'))?.id).toBe(`${a}-opp1`);
+        expect(await repo.findOpportunityByCanonicalKey(b, `${a}-camp`, 'key-42')).toBeUndefined();
+      });
+
+      it('links an application and records milestones, idempotent on the source event id', async () => {
+        const link: ApplicationLink = {
+          id: `${a}-link1`,
+          userId: a,
+          opportunityId: `${a}-opp1`,
+          applicationId: `${a}-app-1`,
+          externalRef: null,
+          openingReason: 'priority',
+          routeType: 'platform',
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveApplicationLink(link);
+        expect(await repo.getApplicationLink(a, `${a}-link1`)).toEqual(link);
+        expect((await repo.findApplicationLinkByApplication(a, `${a}-app-1`))?.id).toBe(`${a}-link1`);
+        expect((await repo.findApplicationLinkByOpportunity(a, `${a}-opp1`))?.id).toBe(`${a}-link1`);
+
+        const milestone: CampaignMilestone = {
+          id: `${a}-ms1`,
+          userId: a,
+          applicationLinkId: `${a}-link1`,
+          eventType: 'submission_reported',
+          occurredAt: NOW,
+          sourceType: 'candidate_reported',
+          sourceEventId: 'evt-1',
+          createdAt: NOW,
+        };
+        await repo.saveMilestone(milestone);
+        expect((await repo.listMilestones(a, `${a}-link1`)).length).toBe(1);
+        expect((await repo.findMilestoneBySourceEvent(a, 'evt-1'))?.id).toBe(`${a}-ms1`);
+        expect(await repo.findMilestoneBySourceEvent(b, 'evt-1')).toBeUndefined();
+      });
+
+      it('deleteCareerDataForUser removes only that user’s career data', async () => {
+        await repo.saveCampaign(campaign(`${a}-camp`, a));
+        await repo.saveCampaign(campaign(`${b}-camp`, b));
+        await repo.deleteCareerDataForUser(a);
+        expect(await repo.getActiveCampaign(a)).toBeUndefined();
+        expect((await repo.getActiveCampaign(b))?.id).toBe(`${b}-camp`);
       });
     });
   });

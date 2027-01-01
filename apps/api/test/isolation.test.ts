@@ -75,6 +75,22 @@ const ROUTES = [
   'POST /auth/verify-email',
   'POST /billing/topup',
   'POST /billing/stripe/webhook',
+  'GET /career/campaign',
+  'POST /career/campaign',
+  'PUT /career/campaign/:id',
+  'POST /career/campaign/:id/pause',
+  'GET /career/evidence',
+  'POST /career/evidence/revision',
+  'POST /career/evidence/claims',
+  'PUT /career/evidence/claims/:id',
+  'GET /career/opportunities',
+  'POST /career/opportunities/capture',
+  'GET /career/opportunities/:id',
+  'GET /career/opportunities/:id/duplicates',
+  'POST /career/opportunities/:id/pursue',
+  'GET /career/application-links',
+  'POST /career/application-links/:id/milestone',
+  'GET /career/application-links/:id/timeline',
   'POST /employer/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
@@ -138,7 +154,7 @@ for (const backend of BACKENDS) {
     beforeEach(async () => {
       const made = await backend.make();
       close = made.close;
-      t = await createTestApp({ repository: made.repository, usageMeter: made.usageMeter, persistence: backend.persistence, llm: scriptedLlm(), sources: [createSampleSource()], config: testConfig({ employerKey: 'employer-key-for-tests', operatorKey: 'operator-key-for-tests' }) });
+      t = await createTestApp({ repository: made.repository, usageMeter: made.usageMeter, persistence: backend.persistence, llm: scriptedLlm(), sources: [createSampleSource()], config: testConfig({ employerKey: 'employer-key-for-tests', operatorKey: 'operator-key-for-tests', careerCampaignEnabled: true }) });
       await t.api.put('/profile').send(PROFILE).expect(200);
       await t.api.put('/passport').send(PASSPORT).expect(200);
       await t.api.post('/jobs/refresh').expect(200);
@@ -381,6 +397,47 @@ for (const backend of BACKENDS) {
       expect((await t.api.get(`/applications/${aApp.id}`).expect(200)).body).toEqual(aApp);
       // A's stored answers are not B's.
       expect(JSON.stringify((await b.get('/screening').expect(200)).body)).not.toContain('weekends');
+    });
+
+    it("career campaign (Job Hunter OS): B's campaign, evidence and opportunities are B's alone", async () => {
+      // A starts a campaign and captures an opportunity.
+      const aCamp = (await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201)).body as { id: string; configVersion: number };
+      const aOpp = (await t.api.post('/career/opportunities/capture').send({ title: 'Registered Nurse (fictional)', employer: 'Example NHS Trust (fictional)', sourceRef: 'https://careers.example.org/nurse/1', description: "A's private note about this nurse role." }).expect(201)).body as { opportunity: { id: string } };
+
+      // B has no campaign, sees none of A's opportunities, and cannot read A's by id.
+      expect((await b.get('/career/campaign').expect(200)).body).toMatchObject({ enabled: true, campaign: null });
+      expect((await b.get('/career/opportunities').expect(200)).body).toEqual([]);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}`).expect(404);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}/duplicates`).expect(404);
+      await b.post(`/career/opportunities/${aOpp.opportunity.id}/pursue`).send({ route: 'manual', externalRef: 'x' }).expect(404);
+
+      // B cannot change A's campaign, even knowing its id and version.
+      await b.put(`/career/campaign/${aCamp.id}`).send({ expectedVersion: aCamp.configVersion, goal: 'advancement' }).expect(404);
+      await b.post(`/career/campaign/${aCamp.id}/pause`).expect(404);
+
+      // B runs their own campaign; it does not touch A's.
+      await b.post('/career/campaign').send({ goal: 'contract_interim' }).expect(201);
+      const bOpp = (await b.post('/career/opportunities/capture').send({ title: 'Healthcare Assistant (fictional)', employer: 'Example Care (fictional)', description: "B's note." }).expect(201)).body as { opportunity: { id: string } };
+      expect((await t.api.get('/career/opportunities').expect(200)).body.map((o: { id: string }) => o.id)).toEqual([aOpp.opportunity.id]);
+      expect((await t.api.get('/career/campaign').expect(200)).body.campaign.goal).toBe('fast_return');
+
+      // A's private note never leaks into B's export.
+      const bExport = JSON.stringify((await b.get('/account/export').expect(200)).body);
+      expect(bExport).not.toContain("A's private note");
+      expect(bExport).toContain("B's note");
+      expect(bOpp.opportunity.id).not.toBe(aOpp.opportunity.id);
+    });
+
+    it('career routes are invisible when the feature flag is off (404, not a 401/500 leak)', async () => {
+      const off = await createTestApp({ persistence: 'memory', llm: scriptedLlm(), sources: [createSampleSource()], config: testConfig({ careerCampaignEnabled: false }) });
+      try {
+        await off.api.put('/profile').send(PROFILE).expect(200);
+        await off.api.get('/career/campaign').expect(404);
+        await off.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(404);
+        await off.api.get('/career/opportunities').expect(404);
+      } finally {
+        await off.app.close();
+      }
     });
 
     it('the operator routes: only the operator key opens them, and it opens no user route', async () => {

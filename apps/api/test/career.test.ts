@@ -1,0 +1,103 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Application } from '@opennjob/core';
+import { PROFILE, createTestApp, scriptedLlm, testConfig } from './helpers';
+import type { TestApp } from './helpers';
+
+/**
+ * Job Hunter OS — career campaign routes (Phase 1). Fictional person, employer and advert only.
+ * Every route is under the default-off feature flag; these tests run with it on. The non-negotiable
+ * rules still hold: no declaration is stored here, personal free text is encrypted at rest (proved
+ * by the PostgreSQL contract/isolation suites), and everything is scoped to the signed-in user.
+ */
+let t: TestApp;
+afterEach(async () => {
+  await t?.app.close();
+});
+
+async function appWithCareer(): Promise<TestApp> {
+  t = await createTestApp({ persistence: 'memory', llm: scriptedLlm(), config: testConfig({ careerCampaignEnabled: true }) });
+  await t.api.put('/profile').send(PROFILE).expect(200);
+  return t;
+}
+
+describe('career campaign foundation', () => {
+  it('starts a campaign, refuses a second active one, and updates it with optimistic concurrency', async () => {
+    await appWithCareer();
+    const camp = (await t.api.post('/career/campaign').send({ goal: 'fast_return', dailyApplicationTarget: 6 }).expect(201)).body;
+    expect(camp).toMatchObject({ status: 'active', goal: 'fast_return', dailyApplicationTarget: 6, configVersion: 1 });
+    // One active campaign per person.
+    await t.api.post('/career/campaign').send({ goal: 'advancement' }).expect(409);
+    // Stale version is rejected.
+    await t.api.put(`/career/campaign/${camp.id}`).send({ expectedVersion: 99, goal: 'advancement' }).expect(409);
+    const updated = (await t.api.put(`/career/campaign/${camp.id}`).send({ expectedVersion: 1, goal: 'advancement' }).expect(200)).body;
+    expect(updated).toMatchObject({ goal: 'advancement', configVersion: 2 });
+    expect((await t.api.get('/career/campaign').expect(200)).body).toMatchObject({ enabled: true, campaign: { id: camp.id, goal: 'advancement' } });
+  });
+
+  it('snapshots CV revisions idempotently and stores evidence claims, but never independently_verified', async () => {
+    await appWithCareer();
+    const rev = (await t.api.post('/career/evidence/revision').send({ cvText: 'Fictional CV text for Alex Doe (fictional).', confirm: true }).expect(201)).body;
+    expect(rev).toMatchObject({ revisionNo: 1, confirmationState: 'confirmed' });
+    // Same content (even with different whitespace) returns the same revision, not a new one.
+    const again = (await t.api.post('/career/evidence/revision').send({ cvText: 'Fictional CV text   for Alex Doe (fictional).' }).expect(201)).body;
+    expect(again.id).toBe(rev.id);
+
+    const claim = (await t.api.post('/career/evidence/claims').send({ revisionId: rev.id, kind: 'role', value: { title: 'Engineer (fictional)', years: 4 }, verificationState: 'self_confirmed' }).expect(201)).body;
+    expect(claim).toMatchObject({ kind: 'role', verificationState: 'self_confirmed', version: 1 });
+    expect(claim.confirmedAt).toBeTruthy();
+    // A candidate can never mark a claim independently verified.
+    await t.api.post('/career/evidence/claims').send({ revisionId: rev.id, kind: 'role', value: {}, verificationState: 'independently_verified' }).expect(400);
+
+    const list = (await t.api.get('/career/evidence').expect(200)).body;
+    expect(list.claims.length).toBe(1);
+    expect(list.activeRevision.id).toBe(rev.id);
+  });
+
+  it('captures opportunities, deduplicates by canonical key, and derives freshness', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const first = (await t.api.post('/career/opportunities/capture').send({ title: 'Support Worker (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/job/42?utm_source=x', description: 'A fictional advert.' }).expect(201)).body;
+    expect(first.duplicate).toBe(false);
+    expect(first.opportunity.status).toBe('captured');
+    // The same advert with tracking params stripped is recognised as a duplicate.
+    const dup = (await t.api.post('/career/opportunities/capture').send({ title: 'Support Worker (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/job/42', description: 'A fictional advert.' }).expect(201)).body;
+    expect(dup.duplicate).toBe(true);
+    expect(dup.opportunity.id).toBe(first.opportunity.id);
+    expect((await t.api.get('/career/opportunities').expect(200)).body.length).toBe(1);
+  });
+
+  it('requires a campaign before capturing, and rejects capture otherwise', async () => {
+    await appWithCareer();
+    await t.api.post('/career/opportunities/capture').send({ title: 'x', employer: 'y' }).expect(400);
+  });
+
+  it('pursues via an existing owned application and records candidate milestones idempotently', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+
+    // Platform route binds the candidate's own existing application (no fork of submission).
+    const link = (await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id, openingReason: 'priority' }).expect(201)).body;
+    expect(link).toMatchObject({ opportunityId: opp.id, applicationId: app.id, routeType: 'platform' });
+    // The same application cannot be linked twice.
+    await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201); // idempotent: returns the same link
+    expect((await t.api.get('/career/opportunities').expect(200)).body[0].status).toBe('pursued');
+
+    const ms = (await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'interview_scheduled', sourceEventId: 'evt-1' }).expect(201)).body;
+    expect(ms.eventType).toBe('interview_scheduled');
+    // Idempotent on the source event id.
+    const msAgain = (await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'interview_scheduled', sourceEventId: 'evt-1' }).expect(201)).body;
+    expect(msAgain.id).toBe(ms.id);
+    // A platform-only milestone cannot be self-reported.
+    await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'receipt_confirmed' }).expect(400);
+    expect((await t.api.get(`/career/application-links/${link.id}/timeline`).expect(200)).body.length).toBe(1);
+  });
+
+  it('refuses unknown keys (strict schemas)', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return', surprise: true }).expect(400);
+  });
+});

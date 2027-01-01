@@ -291,6 +291,20 @@ export class AccountService {
       notifications: await repository.listNotifications(userId, 100_000),
       notificationDeliveries: await repository.listDeliveries(userId, 100_000),
       notificationPreferences: (await repository.getNotificationPreferences(userId)) ?? null,
+      // Job Hunter OS career-campaign data is added to the export only when the feature is enabled,
+      // so the existing export shape is unchanged for everyone else.
+      ...(this.deps.config.careerCampaignEnabled
+        ? {
+            career: {
+              campaigns: await repository.listCampaigns(userId),
+              cvRevisions: await repository.listCvRevisions(userId),
+              evidenceClaims: await repository.listEvidenceClaims(userId),
+              opportunities: await repository.listOpportunities(userId),
+              applicationLinks: await repository.listApplicationLinks(userId),
+              milestones: await repository.listMilestones(userId),
+            },
+          }
+        : {}),
     };
     await this.deps.eventBus.publish({ id: this.deps.newId(), type: 'account.exported', userId, occurredAt: this.now(), payload: {} });
     return data;
