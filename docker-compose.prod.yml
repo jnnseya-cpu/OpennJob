@@ -130,6 +130,12 @@ services:
       OPENNJOB_STRIPE_WEBHOOK_SECRET: ${OPENNJOB_STRIPE_WEBHOOK_SECRET:-}
       OPENNJOB_STRIPE_FEE_PERCENT: ${OPENNJOB_STRIPE_FEE_PERCENT:-1.5}
       OPENNJOB_STRIPE_FEE_FIXED_MINOR: ${OPENNJOB_STRIPE_FEE_FIXED_MINOR:-20}
+      # Employer accounts: employers register and pay per job-posting package (Free/£25/£95/£300,
+      # 1/1/5/20 posts). Off by default; set to true to open the /employers area. Package purchases
+      # reuse the same Stripe keys above. VAT is 0 (not charged) until the operator is VAT-registered;
+      # set the percent (e.g. 20) only once registered — charging VAT without registration is unlawful.
+      OPENNJOB_EMPLOYER_ACCOUNTS_ENABLED: ${OPENNJOB_EMPLOYER_ACCOUNTS_ENABLED:-false}
+      OPENNJOB_EMPLOYER_VAT_PERCENT: ${OPENNJOB_EMPLOYER_VAT_PERCENT:-0}
       # Daily jobs on London time: 06:00 discovery, 09:00 report, 03:00 retention (if set).
       OPENNJOB_SCHEDULER: ${OPENNJOB_SCHEDULER:-true}
       OPENNJOB_OPERATOR_EMAIL: ${OPENNJOB_OPERATOR_EMAIL:-}
