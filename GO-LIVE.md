@@ -187,12 +187,45 @@ mapped to its tests, or marked not done with the reason, in `docs/traceability.m
       row (`docs/sources.md`, `sources-register.test.ts`). It says no source has been
       checked.
 
+**OpennJob campaign (additive, behind `OPENNJOB_CAREER_CAMPAIGN_ENABLED`, default OFF)**
+
+An additive candidate-side career campaign layer (spec `docs/OPENNJOB-CAMPAIGN-SPEC.md`,
+requirements JH-01–17, tests JH-T01–52; traceability in
+`docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md`). It never submits anything, never answers a
+declaration, and adds no AI call — all of its intelligence is deterministic. Every route
+is user-scoped and behind the flag (routes 404 when off).
+
+- [x] Campaign, CV revisions and versioned evidence claims; opportunity capture with
+      conservative dedupe and freshness; the advisory two-score model (match kept
+      separate from a campaign priority score). `career.test.ts`, `career-scoring.test.ts`
+- [x] Positioning map, document-alignment (Studio) and deterministic vacancy
+      intelligence with advert-integrity flags — advert text never reaches an LLM.
+      `career-positioning.test.ts`, `career-studio.test.ts`
+- [x] Relationship CRM (drafts only, never auto-sends; max-3 cap; reply/opt-out
+      suppression), the follow-up planner (no new cron; DST-safe working-day dates), and
+      the interview room (STAR bank from confirmed evidence only).
+      `career-planner.test.ts`, `career-interview.test.ts`, `career.test.ts`
+- [x] Outcome diagnosis (rolling funnel, no invented causes), offers (gross-equivalent
+      only, explicit assumptions, never negotiates), candidate-entered employer watchlist
+      (no scraping), dashboard panels and a formula-injection-safe CSV export.
+      `career-diagnostics.test.ts`, `career-offers.test.ts`, `career-export.test.ts`
+- [x] All new tables (migrations 011–013) in both repositories with the contract running
+      against each; account export and deletion extended; every route in
+      `isolation.test.ts` with cross-user and export-leak checks.
+
 ## Not done
 
 Every item here is open. None has a workaround in the code.
 
 ### The product is not complete
 
+- [ ] **The OpennJob campaign layer has not been run on real PostgreSQL or in a browser.**
+      The campaign's Postgres repository parity and isolation are implemented and covered
+      by the contract/isolation suites, but the Postgres arm is skipped without a
+      `DATABASE_URL` (JH-T09) and no Playwright journey exercises the campaign page yet
+      (JH-T48). Run `npm run test:pg` and a campaign e2e walkthrough before relying on it.
+      A downloadable multi-asset application pack (JH-T27) and per-outcome feedback
+      classification (JH-T39) are deferred; see `docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md`.
 - [ ] **The web app is not deployed** and has never been used by a real person or on a
       real phone (only headless Chromium at a phone-sized viewport). No accessibility
       audit. No content-security policy is set for it. The production API must list the

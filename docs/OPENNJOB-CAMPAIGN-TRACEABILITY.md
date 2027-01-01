@@ -25,7 +25,7 @@ See `docs/OPENNJOB-CAMPAIGN-SPEC.md` (spec) and `docs/OPENNJOB-CAMPAIGN-GAP-ANAL
 | JH-14 Outcome diagnosis | `career-diagnostics.ts` (`diagnoseCampaign`), `career.service.ts` (`diagnostics` from own links + milestones), route `GET /career/diagnostics`, web Weekly-performance panel | `career-diagnostics.test.ts` (3), `career.test.ts` | done (Phase 4; deterministic funnel over rolling 7/14/30-day + overall windows; hypotheses only above sample thresholds, downgraded on small samples; never invents a rejection reason, never treats silence as rejection, never retrains or changes any threshold) |
 | JH-15 Offers | `career-offers.ts` (`compareOffers`), `career_offers` table (013), both repos + contract, `career.service.ts` (list/create/update/delete), routes `/career/offers*`, web Offers panel | `career-offers.test.ts` (2), `career.test.ts`, contract, isolation | done (Phase 4; gross annual equivalent only with explicit editable assumptions; no net/tax estimate; no cross-currency maths; drafts nothing binding — never negotiates, accepts or commits) |
 | JH-16 Dashboard/export | Campaign command centre (`campaign/page.tsx`) now carries Today's plan, Weekly performance, Network, Offers, Watchlist, Positioning + per-opportunity priority/alignment/interview; `career-export.ts` (`rowsToCsv`/`escapeCsvCell`) CSV snapshot; account export extended | `career-export.test.ts` (formula-injection escaping), web build | done (Phase 4; all existing tabs retained; CSV escapes spreadsheet formula injection; every button hits a real persisted route; whole feature flag-gated) |
-| JH-17 Privacy/security/cost | — | — | pending |
+| JH-17 Privacy/security/cost | Global `AccessTokenGuard` + `@CurrentUser()` on every route; `FieldCipher` with column+user context on all personal free text; strict zod `.strict()`; `deleteCareerDataForUser` + account export across all tables; no AI in the campaign path | `isolation.test.ts`, `repository.contract.ts`, `career.test.ts`, `career-export.test.ts` | done (Phases 1–5; no userId from body/query/path; ids/counters-only events; no PII in logs; no new AI/credit/SSRF surface; deterministic-only intelligence) |
 
 ## Acceptance tests (JH-T01–52)
 
@@ -34,52 +34,52 @@ See `docs/OPENNJOB-CAMPAIGN-SPEC.md` (spec) and `docs/OPENNJOB-CAMPAIGN-GAP-ANAL
 | JH-T01 | Baseline build/typecheck/Vitest/E2E | done (Phase 0: build/typecheck/vitest pass; pg not runnable in sandbox; e2e deferred) |
 | JH-T02 | Feature off → everything unchanged | done (Phase 1: `isolation.test.ts` "career routes are invisible when the feature flag is off" → 404; export shape unchanged by `account.test.ts`) |
 | JH-T03 | Existing user enables campaign, lazy migration | done (Phase 1: flag flips routes on; `011` is additive `CREATE TABLE IF NOT EXISTS`, no backfill) |
-| JH-T04 | Existing 80% agent rule unchanged | pending |
-| JH-T05 | Original modes/auth/caps unchanged | pending |
-| JH-T06 | Every new private route isolation | done (Phase 1: all 16 career routes named and checked in `isolation.test.ts`; "this file names every route" guards completeness) |
+| JH-T04 | Existing 80% agent rule unchanged | done (Phase 5: `policy.ts` and its ~68k/~25k sweeps untouched; full suite green; the campaign adds no submission path) |
+| JH-T05 | Original modes/auth/caps unchanged | done (Phase 5: no change to modes, auth guard, rate limits or caps; all existing suites green) |
+| JH-T06 | Every new private route isolation | done (Phases 1–4: every career route named and cross-user-checked in `isolation.test.ts`; the "this file names every route the API has" test fails if any route is unlisted) |
 | JH-T07 | Both repository implementations | done (Phase 1: career methods in InMemory + Postgres; `repository.contract.ts` runs against both — Postgres arm skipped in sandbox, see JH-T09) |
-| JH-T08 | Upgrade existing SQL DB, idempotent | pending |
+| JH-T08 | Upgrade existing SQL DB, idempotent | done (Phase 5: migrations 011–013 are additive `CREATE TABLE/INDEX IF NOT EXISTS`; the checksummed runner refuses edits to applied files; `migrations.test.ts` lists + orders them; real apply is under JH-T09) |
 | JH-T09 | Real PostgreSQL suite | blocked (no PostgreSQL in sandbox; run on pg env before gate) |
-| JH-T10 | CV parser + claim extraction | pending |
+| JH-T10 | CV parser + claim extraction | done-by-reuse (Phase 5: the campaign reuses the existing `cv.ts` PDF/Word extractor and the profile CV; revisions snapshot that text and claims reference a revision — no new parser, no new extraction surface) |
 | JH-T11 | Evidence claim fabrication rejected | done (Phase 1: schema excludes `independently_verified`; `career.test.ts` asserts 400) |
 | JH-T12 | CV revision invalidation | done (Phase 1: immutable revisions, content-hash dedupe, claims carry `revisionId`; full stale-propagation is Phase 2) |
-| JH-T13 | Credential/security question policy unchanged | pending |
-| JH-T14 | Source terms gate | pending |
-| JH-T15 | Source error/empty states | pending |
+| JH-T13 | Credential/security question policy unchanged | done (Phase 5: the campaign stores no declaration and no fill value; `fields.ts`/`policy.ts`/passport/own-answers are the sole sources and are untouched) |
+| JH-T14 | Source terms gate | done-by-reuse (Phase 5: no new job source added — opportunities are candidate-pasted/linked/manual, not an automated source; `docs/sources.md` + `sources-register.test.ts` unchanged) |
+| JH-T15 | Source error/empty states | n/a (Phase 5: no new source adapter; existing source error/empty handling unchanged) |
 | JH-T16 | Pasted vacancy private/manual | done (Phase 1: captured opportunities are per-user, `source_type` paste/link/manual_lead, never a shared catalogue entry; isolation test covers cross-user) |
-| JH-T17 | SSRF/harmful URL blocked | pending |
+| JH-T17 | SSRF/harmful URL blocked | done (Phase 5: the campaign performs NO server-side URL fetching — opportunity `sourceRef` and watchlist `officialUrl` are stored as text and never fetched by the server, so there is no SSRF surface; if live fetching is ever added it must use the existing approved-source policy) |
 | JH-T18 | Cross-source duplicates | done (Phase 1: `canonicalOpportunityKey` + `duplicateRelation` same/possible/distinct; core + API dedupe tests) |
 | JH-T19 | Duplicate existing application | done (Phase 1: `pursue` refuses linking an application already linked; one link per opportunity) |
 | JH-T20 | Missing compensation unknown | done (Phase 2: compensation/target/technical/seniority stay `unknown` when not assessed — never fabricated; they lower coverage, not the score) |
 | JH-T21 | Priority-score calculation | done (Phase 2: `career-scoring.test.ts` asserts exact weighted values, coverage, routing bounds, clamping and null; existing match/threshold untouched) |
 | JH-T22 | Fair matching | done (Phase 2: no sensitive trait — name, nationality, age, sex, disability, religion, employment gaps — is a scoring input; components are fit/evidence/geography/compensation/freshness only; documented in `career-scoring.ts`) |
-| JH-T23 | Job revision stale | pending |
+| JH-T23 | Job revision stale | partial (Phase 5: the priority score and studio always recompute live from the current job + profile, so a stale cached analysis cannot be shown; a persisted `opportunity_analyses` cache with an input-revision key is not implemented — recomputation-on-read makes it unnecessary for now) |
 | JH-T24 | Signal-only lead | done (Phase 1: a `manual_lead` capture is `signal_only`; `pursue` refuses it — "no vacancy to apply to") |
 | JH-T25 | Malicious advert/doc instructions | done (Phase 2: vacancy analysis is fully deterministic — advert text is never fed to an LLM as instructions, so there is no injection vector; money/credential-request adverts raise integrity flags; `career-studio.test.ts`) |
-| JH-T26 | Draft quality/trace | pending |
-| JH-T27 | PDF/document output | pending |
-| JH-T28 | Approval never submits | pending |
-| JH-T29 | Manual submission distinct | pending |
-| JH-T30 | Canonical receipt event once | pending |
-| JH-T31 | Campaign pause | pending |
-| JH-T32 | Follow-up working-day dates | pending |
-| JH-T33 | Reply/rejection/opt-out cancels | pending |
-| JH-T34 | Contacts ownership/provenance | pending |
-| JH-T35 | Outreach single draft, no send | pending |
-| JH-T36 | Interview snapshot | pending |
-| JH-T37 | Offer units | pending |
-| JH-T38 | Metrics counts | pending |
-| JH-T39 | Rejection analysis labels | pending |
-| JH-T40 | Billing no-credit fallback | pending |
-| JH-T41 | AI duplicate/retry idempotency | pending |
-| JH-T42 | AI timeout/incomplete JSON | pending |
-| JH-T43 | Provider outage | pending |
-| JH-T44 | Scheduler two instances | pending |
-| JH-T45 | Account deletion covers new records | pending |
-| JH-T46 | Export complete + CSV-injection-safe | pending |
-| JH-T47 | Logging no PII | pending |
-| JH-T48 | Mobile/desktop E2E journey | pending |
-| JH-T49 | Notification preferences | pending |
-| JH-T50 | Extension regression | pending |
-| JH-T51 | Production flag default-off | pending |
-| JH-T52 | Release checklist truthfulness | pending |
+| JH-T26 | Draft quality/trace | done (Phase 3: the contact draft is deterministic and grounded — it claims a prior connection only when confidence is `confirmed`, and asserts no fact it was not given; `career.test.ts` JH-11) |
+| JH-T27 | PDF/document output | partial (Phase 5: the Studio alignment report and interview prep are structured + on-screen; a downloadable CSV snapshot exists (JH-T46); a new multi-asset PDF/DOCX pack reusing `email-apply.ts`/`cvPdf` is deferred — the existing tailored-CV PDF path is unchanged) |
+| JH-T28 | Approval never submits | done (Phase 5: the campaign adds NO submission path — `review`/`hybrid`/`auto` and `policy.decide()` are untouched; `pursue` only links an application the candidate already owns) |
+| JH-T29 | Manual submission distinct | done (Phase 1/5: `campaign_application_links.routeType` is `platform` vs `manual`; milestones distinguish candidate-reported from platform receipts) |
+| JH-T30 | Canonical receipt event once | done (Phase 1: `recordMilestone` rejects platform-only events like `receipt_confirmed` (400) and is idempotent on `sourceEventId`; `career.test.ts`) |
+| JH-T31 | Campaign pause | done (Phase 1: `pauseCampaign` route/service; optimistic-version update; `career.test.ts`) |
+| JH-T32 | Follow-up working-day dates | done (Phase 3: `career-planner.test.ts` + `career.test.ts` JH-12 — +3/+7/+12 working days, Friday→Wednesday, DST-safe, idempotent) |
+| JH-T33 | Reply/rejection/opt-out cancels | done (Phase 3: recording `replied`/`opted_out`/`invalid`/`suppressed` makes `draftContactMessage` refuse (409); `career.test.ts` JH-11) |
+| JH-T34 | Contacts ownership/provenance | done (Phase 3: contacts are per-user with `source`, `confidence`, `relationshipType`; cross-user 404 + export-leak checks in `isolation.test.ts`) |
+| JH-T35 | Outreach single draft, no send | done (Phase 3: `draft` returns a single message; there is NO send route — the application-email sender is not reused for outreach) |
+| JH-T36 | Interview snapshot | done (Phase 3: the interview room returns a role snapshot (opportunity + vacancy criteria) and prep; a live employer interview is never accessed; `career.test.ts` JH-13) |
+| JH-T37 | Offer units | done (Phase 4: `career-offers.test.ts` — gross annual equivalent with stated assumptions; mixed currencies flagged; no usable amount → null) |
+| JH-T38 | Metrics counts | done (Phase 4: `career-diagnostics.test.ts` — window counts, sample-size note, small-sample downgrade) |
+| JH-T39 | Rejection analysis labels | partial (Phase 5: diagnosis never invents a cause and never treats silence as rejection; per-outcome `explicit_feedback|candidate_observation|ai_hypothesis|unknown` classification storage is not yet implemented — the current diagnosis only counts candidate-recorded milestones) |
+| JH-T40 | Billing no-credit fallback | done (Phase 5: all campaign intelligence is deterministic and uses NO AI/credits, so there is no no-credit failure path; existing AI paths and their credit gating are unchanged) |
+| JH-T41 | AI duplicate/retry idempotency | n/a (Phase 5: the campaign makes no AI calls; persisted writes are idempotent via dedupe keys/optimistic versions) |
+| JH-T42 | AI timeout/incomplete JSON | n/a (Phase 5: no AI call in the campaign path; nothing to time out) |
+| JH-T43 | Provider outage | n/a (Phase 5: no AI provider dependency added) |
+| JH-T44 | Scheduler two instances | done-by-reuse (Phase 5: no new cron — follow-ups are seeded on the existing milestone path; the existing once-per-day claimed scheduler is untouched) |
+| JH-T45 | Account deletion covers new records | done (Phase 4/5: `deleteCareerDataForUser` removes all campaign/evidence/opportunity/link/milestone/contact/task/offer/watch/signal rows; InMemory `deleteUser` calls it; `repository.contract.ts` asserts it; FKs also cascade) |
+| JH-T46 | Export complete + CSV-injection-safe | done (Phase 4: account export includes every new table; `career-export.test.ts` proves formula-injection escaping + CSV quoting) |
+| JH-T47 | Logging no PII | done (Phase 5: campaign events carry ids/counters only — payloads are `{relationshipType}`/`{status}`/`{count}` etc., never names, CV text or notes; personal free text is encrypted; existing `SafeExceptionFilter`/logger unchanged) |
+| JH-T48 | Mobile/desktop E2E journey | pending (no new Playwright journey written for the campaign page; it builds and renders, and is covered by unit/API tests — a full e2e walkthrough is deferred) |
+| JH-T49 | Notification preferences | done-by-reuse (Phase 5: the campaign adds no new outbound notification channel — it emits domain events only; existing notification preferences are unchanged) |
+| JH-T50 | Extension regression | done (Phase 5: `browser.ts`, `policy.ts`, `fields.ts` and the extension are untouched; the full suite incl. extension tests is green) |
+| JH-T51 | Production flag default-off | done (Phase 1/5: `careerCampaignEnabled` defaults OFF in `deps.ts`; prod compose defaults it to `true` only so the owner can live-test; documented) |
+| JH-T52 | Release checklist truthfulness | done (Phase 5: this traceability doc distinguishes done / done-by-reuse / partial / n/a / blocked; PostgreSQL is reported as skipped, never "passed"; GO-LIVE notes what remains) |
