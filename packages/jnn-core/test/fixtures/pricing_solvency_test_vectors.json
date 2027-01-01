@@ -1,0 +1,66 @@
+{
+  "synthetic": true,
+  "pricing": [
+    {
+      "cost_minor": 1000000,
+      "billable_units": 400,
+      "margin_floor_bps": 1200,
+      "rate_minor": 2800,
+      "expect_min_rate_minor": 2841,
+      "expect_pass": false
+    },
+    {
+      "cost_minor": 1000000,
+      "billable_units": 400,
+      "margin_floor_bps": 1200,
+      "rate_minor": 3000,
+      "expect_min_rate_minor": 2841,
+      "expect_pass": true
+    }
+  ],
+  "cash": [
+    {
+      "opening_minor": 2000000,
+      "reserve_minor": 500000,
+      "weekly_cost_minor": 1000000,
+      "weekly_receipt_minor": 1200000,
+      "first_receipt_week": 5,
+      "weeks": 13,
+      "cleared_extra_minor": 0,
+      "expected_gap_minor": 2500000
+    },
+    {
+      "opening_minor": 2000000,
+      "reserve_minor": 500000,
+      "weekly_cost_minor": 1000000,
+      "weekly_receipt_minor": 1200000,
+      "first_receipt_week": 7,
+      "weeks": 13,
+      "cleared_extra_minor": 0,
+      "expected_gap_minor": 4500000
+    },
+    {
+      "opening_minor": 2000000,
+      "reserve_minor": 500000,
+      "weekly_cost_minor": 1000000,
+      "weekly_receipt_minor": 1200000,
+      "first_receipt_week": 7,
+      "weeks": 13,
+      "cleared_extra_minor": 2500000,
+      "expected_gap_minor": 2000000
+    }
+  ],
+  "gate": {
+    "decision_ref": "G1",
+    "entity_ref": "E1",
+    "job_or_assignment_ref": "J1",
+    "revision_ref": "P1",
+    "scope": "NEW_START",
+    "state": "APPROVED",
+    "approved_at": "2027-01-01T09:00:00Z",
+    "expires_at": "2027-01-02T09:00:00Z",
+    "approval_evidence_ref": "A1",
+    "reason_codes": []
+  },
+  "test_note": "Conservative synthetic weekly bucket model, NOT live daily treasury ledger. Actual forecast ordering, deposit offset/refund, taxes, facility and timing required."
+}

@@ -14,7 +14,10 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned, not ubuntu-latest: the latest runner image (Ubuntu 26.04) has no Playwright-supported
+    # Chromium build for the pinned @playwright/test, so `playwright install` fails there. 24.04 is
+    # the newest image that build supports. Revisit when @playwright/test is upgraded.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     services:
@@ -77,6 +80,25 @@ jobs:
           name: playwright-test-results
           path: test-results/
           retention-days: 7
+
+  career-agent:
+    # The separate Python tool in career-agent/. Fictional data only; no network calls in tests.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: career-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: python -m pip install -r requirements.txt
+      - name: Install Chromium for Playwright
+        run: python -m playwright install --with-deps chromium
+      - name: Tests
+        run: python -m unittest discover -s tests -v
 
   docker:
     runs-on: ubuntu-latest

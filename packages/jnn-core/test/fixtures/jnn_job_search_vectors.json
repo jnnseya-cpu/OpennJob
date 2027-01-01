@@ -1,0 +1,338 @@
+{
+  "jobs": [
+    {
+      "job_ref": "A",
+      "work_arrangement": "HYBRID",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 12,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 4500000,
+        "max_minor": 5500000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "B",
+      "work_arrangement": "REMOTE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 37,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 5000000,
+        "max_minor": 6000000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "C",
+      "work_arrangement": "ONSITE",
+      "contract_type": "TEMPORARY",
+      "sector": "engineering",
+      "distance_miles": 8,
+      "pay": {
+        "unit": "HOUR",
+        "basis": "GROSS_WAGE",
+        "currency": "GBP",
+        "min_minor": 2000,
+        "max_minor": 3000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "D",
+      "work_arrangement": "REMOTE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": null,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 4000000,
+        "max_minor": 5000000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": false
+    },
+    {
+      "job_ref": "E",
+      "work_arrangement": "HYBRID",
+      "contract_type": "TEMPORARY",
+      "sector": "engineering",
+      "distance_miles": 25,
+      "pay": {
+        "unit": "DAY",
+        "basis": "ASSIGNMENT_FUNDING",
+        "currency": "GBP",
+        "min_minor": 60000,
+        "max_minor": 70000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "F",
+      "work_arrangement": "ONSITE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 9,
+      "pay": null,
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "G",
+      "work_arrangement": "REMOTE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 17,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 4500000,
+        "max_minor": 5000000
+      },
+      "status": "CLOSED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "H",
+      "work_arrangement": "REMOTE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 15,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 4500000,
+        "max_minor": 5000000
+      },
+      "status": "PUBLISHED",
+      "audience": "PRIVATE",
+      "territory": "GB",
+      "approved_base": true
+    },
+    {
+      "job_ref": "I",
+      "work_arrangement": "REMOTE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": null,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 6000000,
+        "max_minor": 6500000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "OTHER_APPROVED",
+      "approved_base": false
+    },
+    {
+      "job_ref": "J",
+      "work_arrangement": "ONSITE",
+      "contract_type": "PERMANENT",
+      "sector": "finance",
+      "distance_miles": 30,
+      "pay": {
+        "unit": "ANNUAL",
+        "basis": "SALARY",
+        "currency": "GBP",
+        "min_minor": 6000000,
+        "max_minor": 7000000
+      },
+      "status": "PUBLISHED",
+      "audience": "PUBLIC",
+      "territory": "GB",
+      "approved_base": true
+    }
+  ],
+  "search_centre_territory": "GB",
+  "cases": [
+    {
+      "query": {
+        "work_arrangements": [
+          "HYBRID",
+          "REMOTE"
+        ],
+        "contract_types": [
+          "PERMANENT"
+        ],
+        "sectors": [
+          "finance"
+        ]
+      },
+      "expected_ids": [
+        "A",
+        "B",
+        "D",
+        "I"
+      ]
+    },
+    {
+      "query": {
+        "location_token": "GB-public-area",
+        "radius_miles": 30
+      },
+      "expected_ids": [
+        "A",
+        "C",
+        "E",
+        "F",
+        "J"
+      ]
+    },
+    {
+      "query": {
+        "location_token": "GB-public-area",
+        "radius_miles": 30,
+        "include_remote": true
+      },
+      "expected_ids": [
+        "A",
+        "C",
+        "D",
+        "E",
+        "F",
+        "J"
+      ]
+    },
+    {
+      "query": {
+        "location_token": "GB-public-area",
+        "radius_miles": 30,
+        "work_arrangements": [
+          "REMOTE"
+        ]
+      },
+      "expected_ids": [
+        "D"
+      ]
+    },
+    {
+      "query": {
+        "location_token": "GB-public-area",
+        "radius_miles": 50,
+        "work_arrangements": [
+          "REMOTE"
+        ]
+      },
+      "expected_ids": [
+        "B",
+        "D"
+      ]
+    },
+    {
+      "query": {
+        "work_arrangements": [
+          "ONSITE"
+        ],
+        "include_remote": true,
+        "location_token": "GB-public-area",
+        "radius_miles": 30
+      },
+      "expected_ids": [
+        "C",
+        "F",
+        "J"
+      ]
+    },
+    {
+      "query": {
+        "pay": {
+          "unit": "ANNUAL",
+          "basis": "SALARY",
+          "currency": "GBP",
+          "min_minor": 4500000,
+          "max_minor": 6000000,
+          "include_undisclosed": false
+        }
+      },
+      "expected_ids": [
+        "A",
+        "B",
+        "D",
+        "I",
+        "J"
+      ]
+    },
+    {
+      "query": {
+        "pay": {
+          "unit": "ANNUAL",
+          "basis": "SALARY",
+          "currency": "GBP",
+          "min_minor": 4500000,
+          "max_minor": 6000000,
+          "include_undisclosed": true
+        }
+      },
+      "expected_ids": [
+        "A",
+        "B",
+        "D",
+        "F",
+        "I",
+        "J"
+      ]
+    },
+    {
+      "query": {
+        "pay": {
+          "unit": "DAY",
+          "basis": "ASSIGNMENT_FUNDING",
+          "currency": "GBP",
+          "min_minor": 65000,
+          "max_minor": 65000,
+          "include_undisclosed": false
+        }
+      },
+      "expected_ids": [
+        "E"
+      ]
+    },
+    {
+      "query": {
+        "work_arrangements": [
+          "HYBRID"
+        ],
+        "contract_types": [
+          "TEMPORARY"
+        ],
+        "sectors": [
+          "finance"
+        ]
+      },
+      "expected_ids": []
+    }
+  ],
+  "note": "Synthetic job projection. Distance = from browse centre, NEVER the worker clearance distance. Nothing represents a live job or real location."
+}

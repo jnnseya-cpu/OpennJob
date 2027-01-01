@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Find a job — JNN Workforce Solutions</title>
+  <meta name="description" content="Search JNN Workforce Solutions roles by work arrangement, contract, sector, location and pay. Free for work seekers; no account needed to search." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-theme="light">
+  <a class="skip-link" href="#results">Skip to results</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">JNN</span>
+        <span class="brand-name">Workforce Solutions — find a job</span>
+      </div>
+      <div class="header-actions">
+        <a id="account-link" class="ghost-btn" href="./account.html">Sign in</a>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-pressed="false">Dark mode</button>
+      </div>
+    </div>
+  </header>
+
+  <p class="wrap free-note" role="note">
+    Searching is free for work seekers and needs no account. JNN never charges a candidate.
+  </p>
+
+  <main class="wrap layout">
+    <!-- Filters -->
+    <form id="filters" class="filters" aria-label="Job search filters">
+      <h2 class="filters-title">Filters</h2>
+
+      <div class="field">
+        <label for="keyword">Keyword</label>
+        <input type="search" id="keyword" name="keyword" placeholder="role title or skill" autocomplete="off" />
+      </div>
+
+      <fieldset class="field">
+        <legend>Work arrangement</legend>
+        <label class="check"><input type="checkbox" name="work_arrangements" value="ONSITE" /> <span>On-site <span class="count" data-facet="workArrangement" data-key="ONSITE"></span></span></label>
+        <label class="check"><input type="checkbox" name="work_arrangements" value="HYBRID" /> <span>Hybrid <span class="count" data-facet="workArrangement" data-key="HYBRID"></span></span></label>
+        <label class="check"><input type="checkbox" name="work_arrangements" value="REMOTE" /> <span>Remote <span class="count" data-facet="workArrangement" data-key="REMOTE"></span></span></label>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Contract</legend>
+        <label class="check"><input type="checkbox" name="contract_types" value="PERMANENT" /> <span>Permanent <span class="count" data-facet="contractType" data-key="PERMANENT"></span></span></label>
+        <label class="check"><input type="checkbox" name="contract_types" value="TEMPORARY" /> <span>Temporary <span class="count" data-facet="contractType" data-key="TEMPORARY"></span></span></label>
+        <label class="check"><input type="checkbox" name="contract_types" value="FIXED_TERM" /> <span>Fixed-term <span class="count" data-facet="contractType" data-key="FIXED_TERM"></span></span></label>
+        <label class="check"><input type="checkbox" name="contract_types" value="TEMP_TO_PERM" /> <span>Temp-to-perm <span class="count" data-facet="contractType" data-key="TEMP_TO_PERM"></span></span></label>
+      </fieldset>
+
+      <div class="field">
+        <label for="sector">Sector</label>
+        <input type="text" id="sector" name="sectors" placeholder="e.g. energy" autocomplete="off" pattern="[A-Za-z0-9_-]{1,80}" />
+        <p class="hint" id="sector-counts"></p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Location</legend>
+        <label for="location_token" class="sub-label">Area (coarse, e.g. GB-leeds)</label>
+        <input type="text" id="location_token" name="location_token" placeholder="GB-leeds" autocomplete="off" pattern="[A-Za-z0-9_-]{1,80}" />
+        <label for="radius_miles" class="sub-label">Within</label>
+        <select id="radius_miles" name="radius_miles">
+          <option value="">— pick a radius —</option>
+          <option value="5">5 miles</option>
+          <option value="10">10 miles</option>
+          <option value="15">15 miles</option>
+          <option value="20">20 miles</option>
+          <option value="25">25 miles</option>
+          <option value="30" selected>30 miles</option>
+          <option value="50">50 miles</option>
+          <option value="100">100 miles</option>
+        </select>
+        <label class="check"><input type="checkbox" id="include_remote" name="include_remote" /> <span>Also include remote roles</span></label>
+        <p class="hint">A radius helps you browse. It never decides who may apply.</p>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Pay (optional)</legend>
+        <label for="pay_basis" class="sub-label">Basis</label>
+        <select id="pay_basis" name="pay_basis">
+          <option value="">— any —</option>
+          <option value="SALARY">Annual salary</option>
+          <option value="GROSS_WAGE">Gross wage</option>
+        </select>
+        <label for="pay_unit" class="sub-label">Per</label>
+        <select id="pay_unit" name="pay_unit">
+          <option value="ANNUAL">year</option>
+          <option value="HOUR">hour</option>
+          <option value="DAY">day</option>
+          <option value="WEEK">week</option>
+        </select>
+        <div class="pay-range">
+          <label class="sub-label" for="pay_min">Min £</label>
+          <input type="number" id="pay_min" name="pay_min" min="0" step="1" inputmode="numeric" />
+          <label class="sub-label" for="pay_max">Max £</label>
+          <input type="number" id="pay_max" name="pay_max" min="0" step="1" inputmode="numeric" />
+        </div>
+        <p class="hint">Only roles that publish pay are matched. Undisclosed pay is never shown as a match.</p>
+      </fieldset>
+
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="NEWEST">Newest</option>
+          <option value="RELEVANCE">Relevance</option>
+          <option value="PAY">Pay</option>
+          <option value="DISTANCE">Distance</option>
+        </select>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="primary-btn">Search</button>
+        <button type="reset" class="ghost-btn" id="clear-btn">Clear</button>
+      </div>
+    </form>
+
+    <!-- Results -->
+    <section id="results" class="results" aria-live="polite" aria-busy="false">
+      <div class="results-head">
+        <h2 id="results-count">Search to see roles</h2>
+        <button id="save-search-btn" class="ghost-btn" type="button" hidden>Save this search</button>
+      </div>
+      <p id="save-search-note" class="hint" role="status"></p>
+      <ul id="results-list" class="cards"></ul>
+      <p id="results-empty" class="empty" hidden>No roles match those filters yet. Try widening the radius or clearing a filter.</p>
+      <p id="results-error" class="error" hidden role="alert"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Plain listings only. A radius is for browsing, never eligibility. This is a tested build, not a launched service.</p>
+    </div>
+  </footer>
+
+  <script src="./lib.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

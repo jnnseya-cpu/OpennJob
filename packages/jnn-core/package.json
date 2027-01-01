@@ -1,0 +1,12 @@
+{
+  "name": "@jnn/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "JNN-R shared-infrastructure contracts and boundary rules. Independent of the OpennJob runtime, no framework, no VERYX, never debits an applicant's credit.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit"
+  }
+}

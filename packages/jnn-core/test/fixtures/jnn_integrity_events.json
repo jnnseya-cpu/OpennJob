@@ -1,0 +1,101 @@
+[
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-1",
+    "event_type": "ATTEMPT_STARTED",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-2",
+    "event_type": "ATTEMPT_SUBMITTED",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-3",
+    "event_type": "SESSION_REPLAY_FLAG",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-4",
+    "event_type": "VARIANT_EXPOSURE_FLAG",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-5",
+    "event_type": "RESPONSE_VERSION_FLAG",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-6",
+    "event_type": "DISCLOSED_PASTE_BLOCK_EVENT",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-7",
+    "event_type": "DISCLOSED_VISIBILITY_EVENT",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-8",
+    "event_type": "CANDIDATE_CLARIFICATION_REQUESTED",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-9",
+    "event_type": "ALTERNATE_ATTEMPT_PENDING",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-10",
+    "event_type": "HUMAN_REVIEW_REQUESTED",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "product_id": "JNN_R",
+    "case_ref": "case-1",
+    "attempt_ref": "attempt-42",
+    "event_id": "event-11",
+    "event_type": "PROTOCOL_COMPLETE_REVIEWED",
+    "occurred_at": "2027-01-01T10:00:00Z"
+  }
+]

@@ -1,0 +1,66 @@
+# Automated dependency-update pull requests.
+#
+# Dependabot opens a PR when a dependency has a newer version, and a *security* PR
+# the moment a known vulnerability in one of them gets a fix. Those PRs run the full
+# CI suite (.github/workflows/ci.yml) and the security checks (security.yml) before
+# anyone merges them, so an update that breaks a test or a type never reaches main.
+#
+# This finds and fixes the "someone else's code we depend on" class of bug on its own.
+# It does not touch application logic: review and merge each PR like any other.
+version: 2
+updates:
+  # Node dependencies for the whole npm workspace (root, packages/core, apps/*).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/London
+    open-pull-requests-limit: 10
+    groups:
+      # One PR a week for routine patch/minor bumps, so the queue stays small.
+      # Security fixes are never grouped: each gets its own PR, immediately.
+      routine-minor-and-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+    labels: [dependencies]
+    commit-message:
+      prefix: deps
+
+  # The Python career-agent tool.
+  - package-ecosystem: pip
+    directory: /career-agent
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/London
+    open-pull-requests-limit: 5
+    labels: [dependencies, career-agent]
+    commit-message:
+      prefix: deps
+
+  # The versions of the GitHub Actions used in the workflows (pinned by major tag).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/London
+    labels: [dependencies, ci]
+    commit-message:
+      prefix: ci
+
+  # The base images in the Dockerfile.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/London
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: docker

@@ -1,0 +1,40 @@
+[
+  {
+    "request_id": "request_id_synthetic",
+    "service_id": "service_id_synthetic",
+    "tenant_ref": "tenant_ref_synthetic",
+    "workflow_id": "workflow_id_synthetic",
+    "agent_id": "agent_id_synthetic",
+    "approved_model_policy_version": "approved_model_policy_version_synthetic",
+    "purpose": "purpose_synthetic",
+    "idempotency_key": "idempotency_key_synthetic",
+    "trace_id": "trace_id_synthetic",
+    "product_id": "JNN_R",
+    "source_refs": [
+      "response_synthetic_1"
+    ],
+    "context_classification": "CONFIDENTIAL_PRODUCT_SCOPED",
+    "token_limit": 2000,
+    "financial_limit_pence": 50,
+    "deadline": "2027-01-01T18:00:00Z"
+  },
+  {
+    "request_id": "open_synth_1",
+    "service_id": "open_synth_service",
+    "tenant_ref": "open_synth_tenant",
+    "workflow_id": "workflow_id_synthetic",
+    "agent_id": "agent_id_synthetic",
+    "approved_model_policy_version": "approved_model_policy_version_synthetic",
+    "purpose": "purpose_synthetic",
+    "idempotency_key": "idempotency_key_synthetic",
+    "trace_id": "trace_id_synthetic",
+    "product_id": "OPENNJOB",
+    "source_refs": [
+      "open_synthetic_1"
+    ],
+    "context_classification": "CONFIDENTIAL_PRODUCT_SCOPED",
+    "token_limit": 2000,
+    "financial_limit_pence": 50,
+    "deadline": "2027-01-01T18:00:00Z"
+  }
+]

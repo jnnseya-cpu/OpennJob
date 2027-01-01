@@ -1,0 +1,38 @@
+[
+  {
+    "schema_version": 1,
+    "command_id": "cmd_jnn_synth_01",
+    "producer_product": "JNN_R",
+    "tenant_id": "tenant_jnn_synthetic",
+    "recipient_ref": "contact_opaque_1",
+    "thread_id": "thread_jnn_synthetic_1",
+    "purpose": "APPLICATION_RECEIPT",
+    "channel": "EMAIL",
+    "template_id": "jnn_application_received",
+    "template_version": "1",
+    "event_id": "event_app_submit_1",
+    "idempotency_key": "idem_jnn_1",
+    "policy_ref": "jnn_transactional_v1",
+    "subject_ref": "app_opaque_1",
+    "delivery_deadline": "2027-01-02T20:00:00Z",
+    "created_at": "2027-01-01T12:00:00Z"
+  },
+  {
+    "schema_version": 1,
+    "command_id": "cmd_open_synth_01",
+    "producer_product": "OPENNJOB",
+    "tenant_id": "tenant_open_synth",
+    "recipient_ref": "contact_opaque_1",
+    "thread_id": "thread_open_synthetic_1",
+    "purpose": "ACCOUNT_VERIFICATION",
+    "channel": "EMAIL",
+    "template_id": "open_account_verify",
+    "template_version": "1",
+    "event_id": "event_account_1",
+    "idempotency_key": "idem_open_1",
+    "policy_ref": "open_account_v1",
+    "subject_ref": "account_opaque_1",
+    "delivery_deadline": "2027-01-02T20:00:00Z",
+    "created_at": "2027-01-01T12:00:00Z"
+  }
+]
