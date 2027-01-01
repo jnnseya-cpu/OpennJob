@@ -38,3 +38,5 @@ export * from './career';
 export * from './career-scoring';
 export * from './career-positioning';
 export * from './career-studio';
+export * from './career-planner';
+export * from './career-interview';

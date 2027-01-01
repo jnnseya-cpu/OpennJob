@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailTakenError, SYSTEM_USER_ID, createSampleSource } from '@opennjob/core';
 import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, Repository, UsageMeter, UsageRecord, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CvRevision, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
 
 /**
  * THE REPOSITORY CONTRACT. One suite, run against every implementation of Repository
@@ -802,11 +802,63 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.findMilestoneBySourceEvent(b, 'evt-1')).toBeUndefined();
       });
 
+      it('round-trips an encrypted CRM contact and scopes by user', async () => {
+        const contact: CareerContact = {
+          id: `${a}-contact1`,
+          userId: a,
+          name: 'Dana Fictional',
+          role: 'Recruiter',
+          organisation: 'Example Recruit (fictional)',
+          email: 'dana@example.org',
+          link: 'https://example.org/in/dana',
+          relationshipType: 'recruiter',
+          confidence: 'likely',
+          replyState: 'none',
+          opportunityIds: [`${a}-opp1`],
+          notes: 'Met at a fictional fair.',
+          followUpCount: 0,
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveContact(contact);
+        expect(await repo.getContact(a, `${a}-contact1`)).toEqual(contact);
+        expect((await repo.listContacts(a)).length).toBe(1);
+        expect(await repo.getContact(b, `${a}-contact1`)).toBeUndefined();
+        await repo.deleteContact(a, `${a}-contact1`);
+        expect(await repo.getContact(a, `${a}-contact1`)).toBeUndefined();
+      });
+
+      it('round-trips a follow-up task and finds it by dedupe key, scoped by user', async () => {
+        const task: CampaignTask = {
+          id: `${a}-task1`,
+          userId: a,
+          type: 'followup_review',
+          dueAt: NOW,
+          timezone: 'Europe/London',
+          sequenceIndex: 0,
+          status: 'pending',
+          reason: 'Review whether to follow up.',
+          dedupeKey: `${a}:link1:0:1`,
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveTask(task);
+        expect(await repo.getTask(a, `${a}-task1`)).toEqual(task);
+        expect((await repo.listTasks(a)).length).toBe(1);
+        expect((await repo.findTaskByDedupeKey(a, `${a}:link1:0:1`))?.id).toBe(`${a}-task1`);
+        expect(await repo.findTaskByDedupeKey(b, `${a}:link1:0:1`)).toBeUndefined();
+        expect(await repo.getTask(b, `${a}-task1`)).toBeUndefined();
+      });
+
       it('deleteCareerDataForUser removes only that user’s career data', async () => {
         await repo.saveCampaign(campaign(`${a}-camp`, a));
         await repo.saveCampaign(campaign(`${b}-camp`, b));
+        await repo.saveContact({ id: `${a}-c`, userId: a, name: 'Z', relationshipType: 'other', confidence: 'unknown', replyState: 'none', opportunityIds: [], followUpCount: 0, createdAt: NOW, updatedAt: NOW });
+        await repo.saveTask({ id: `${a}-t`, userId: a, type: 'prep', dueAt: NOW, timezone: 'Europe/London', sequenceIndex: 0, status: 'pending', reason: 'r', createdAt: NOW, updatedAt: NOW });
         await repo.deleteCareerDataForUser(a);
         expect(await repo.getActiveCampaign(a)).toBeUndefined();
+        expect((await repo.listContacts(a)).length).toBe(0);
+        expect((await repo.listTasks(a)).length).toBe(0);
         expect((await repo.getActiveCampaign(b))?.id).toBe(`${b}-camp`);
       });
     });

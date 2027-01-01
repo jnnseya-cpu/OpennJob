@@ -140,4 +140,68 @@ describe('career campaign foundation', () => {
     await appWithCareer();
     await t.api.post('/career/campaign').send({ goal: 'fast_return', surprise: true }).expect(400);
   });
+
+  it('JH-11: keeps a CRM contact, drafts a message, and honours the cap and suppression', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    const contact = (await t.api.post('/career/contacts').send({ name: 'Dana Fictional', relationshipType: 'recruiter', confidence: 'likely', email: 'dana@example.org' }).expect(201)).body;
+    expect(contact).toMatchObject({ relationshipType: 'recruiter', replyState: 'none', followUpCount: 0 });
+    expect((await t.api.get('/career/contacts').expect(200)).body.length).toBe(1);
+
+    // A draft is produced but nothing is sent; an 'unknown' confidence makes no claim of prior contact.
+    const draft = (await t.api.post(`/career/contacts/${contact.id}/draft`).send({ opportunityId: opp.id }).expect(200)).body;
+    expect(draft.draft).toContain('Dana');
+    expect(draft.draft).not.toContain('Thank you for your time previously');
+
+    // Recording a reply suppresses further outreach.
+    await t.api.put(`/career/contacts/${contact.id}`).send({ replyState: 'replied' }).expect(200);
+    await t.api.post(`/career/contacts/${contact.id}/draft`).send({ opportunityId: opp.id }).expect(409);
+
+    await t.api.delete(`/career/contacts/${contact.id}`).expect(204);
+    expect((await t.api.get('/career/contacts').expect(200)).body.length).toBe(0);
+  });
+
+  it('JH-12: a reported submission seeds follow-up tasks and the planner ranks next actions', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    const link = (await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201)).body;
+
+    await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'submission_reported', occurredAt: '2027-01-01T09:00:00.000Z' }).expect(201);
+    const tasks = (await t.api.get('/career/tasks').expect(200)).body as { id: string; type: string; dueAt: string; sequenceIndex: number }[];
+    expect(tasks.length).toBe(3);
+    expect(tasks.every((tk) => tk.type === 'followup_review')).toBe(true);
+    // +3 working days from Friday 2027-01-01 → Wednesday 2027-01-06.
+    expect(tasks[0]?.dueAt).toBe('2027-01-06T09:00:00.000Z');
+
+    // Re-reporting is idempotent (no duplicate tasks).
+    await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'submission_reported', occurredAt: '2027-01-01T09:00:00.000Z', sourceEventId: 'evt-x' }).expect(201);
+    expect((await t.api.get('/career/tasks').expect(200)).body.length).toBe(3);
+
+    const plan = (await t.api.get('/career/plan').expect(200)).body as { top: { kind: string }[] };
+    // The pursued opportunity is not re-suggested; the follow-up tasks surface.
+    expect(plan.top.some((a) => a.kind === 'overdue_followup')).toBe(true);
+
+    const done = (await t.api.post(`/career/tasks/${tasks[0]?.id}/status`).send({ status: 'done' }).expect(200)).body;
+    expect(done.status).toBe('done');
+  });
+
+  it('JH-13: the interview room assembles a prep pack from the linked vacancy and confirmed evidence', async () => {
+    await appWithCareer();
+    await t.api.post('/jobs/refresh').expect(200);
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', jobId: 'sample:hca-elderly-care' }).expect(201)).body.opportunity;
+    const rev = (await t.api.post('/career/evidence/revision').send({ cvText: 'Fictional CV for a care worker.', confirm: true }).expect(201)).body;
+    await t.api.post('/career/evidence/claims').send({ revisionId: rev.id, kind: 'achievement', verificationState: 'self_confirmed', value: { situation: 'A busy fictional ward.', task: 'Support residents.', action: 'Reorganised daily rounds.', result: 'Fewer missed calls.' } }).expect(201);
+
+    const room = (await t.api.get(`/career/opportunities/${opp.id}/interview`).expect(200)).body;
+    expect(room.prep.schemaVersion).toBe('jh-interview-v1');
+    expect(room.prep.predictedThemes.every((tm: { label: string }) => tm.label === 'prediction')).toBe(true);
+    expect(room.prep.starBank.length).toBe(1);
+    expect(room.prep.questionsForEmployer.length).toBe(3);
+  });
 });

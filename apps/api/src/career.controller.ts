@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import { CurrentUser } from './auth.guard';
 import { CareerService } from './career.service';
 import { ZodPipe } from './schemas';
@@ -6,21 +6,29 @@ import {
   captureOpportunitySchema,
   createCampaignSchema,
   createClaimSchema,
+  createContactSchema,
+  draftMessageSchema,
   milestoneSchema,
   pursueSchema,
   saveRevisionSchema,
+  taskStatusSchema,
   updateCampaignSchema,
   updateClaimSchema,
+  updateContactSchema,
 } from './career.schemas';
 import type {
   CaptureOpportunityInput,
   CreateCampaignInput,
   CreateClaimInput,
+  CreateContactInput,
+  DraftMessageInput,
   MilestoneInput,
   PursueInput,
   SaveRevisionInput,
+  TaskStatusInput,
   UpdateCampaignInput,
   UpdateClaimInput,
+  UpdateContactInput,
 } from './career.schemas';
 
 /**
@@ -133,5 +141,56 @@ export class CareerController {
   @Get('application-links/:id/timeline')
   timeline(@CurrentUser() userId: string, @Param('id') id: string) {
     return this.service.timeline(userId, id);
+  }
+
+  @Get('opportunities/:id/interview')
+  interview(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.interviewRoom(userId, id);
+  }
+
+  // JH-11 relationship CRM
+  @Get('contacts')
+  contacts(@CurrentUser() userId: string) {
+    return this.service.listContacts(userId);
+  }
+
+  @Post('contacts')
+  @HttpCode(201)
+  createContact(@CurrentUser() userId: string, @Body(new ZodPipe(createContactSchema)) body: CreateContactInput) {
+    return this.service.createContact(userId, body);
+  }
+
+  @Put('contacts/:id')
+  updateContact(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(updateContactSchema)) body: UpdateContactInput) {
+    return this.service.updateContact(userId, id, body);
+  }
+
+  @Delete('contacts/:id')
+  @HttpCode(204)
+  deleteContact(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.deleteContact(userId, id);
+  }
+
+  @Post('contacts/:id/draft')
+  @HttpCode(200)
+  draft(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(draftMessageSchema)) body: DraftMessageInput) {
+    return this.service.draftContactMessage(userId, id, body.opportunityId);
+  }
+
+  // JH-12 follow-up tasks + daily planner
+  @Get('tasks')
+  tasks(@CurrentUser() userId: string) {
+    return this.service.listTasks(userId);
+  }
+
+  @Post('tasks/:id/status')
+  @HttpCode(200)
+  taskStatus(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(taskStatusSchema)) body: TaskStatusInput) {
+    return this.service.completeTask(userId, id, body.status);
+  }
+
+  @Get('plan')
+  plan(@CurrentUser() userId: string) {
+    return this.service.plan(userId);
   }
 }

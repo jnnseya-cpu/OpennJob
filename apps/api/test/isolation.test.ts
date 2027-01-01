@@ -94,6 +94,15 @@ const ROUTES = [
   'GET /career/application-links',
   'POST /career/application-links/:id/milestone',
   'GET /career/application-links/:id/timeline',
+  'GET /career/opportunities/:id/interview',
+  'GET /career/contacts',
+  'POST /career/contacts',
+  'PUT /career/contacts/:id',
+  'DELETE /career/contacts/:id',
+  'POST /career/contacts/:id/draft',
+  'GET /career/tasks',
+  'POST /career/tasks/:id/status',
+  'GET /career/plan',
   'POST /employer/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
@@ -416,7 +425,17 @@ for (const backend of BACKENDS) {
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/studio`).expect(404);
       // B's positioning is built from B's own data only.
       expect((await b.get('/career/positioning').expect(200)).body.tracks).toEqual([]);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}/interview`).expect(404);
       await b.post(`/career/opportunities/${aOpp.opportunity.id}/pursue`).send({ route: 'manual', externalRef: 'x' }).expect(404);
+
+      // A adds a private CRM contact; B sees none of it and cannot read or draft against it.
+      const aContact = (await t.api.post('/career/contacts').send({ name: 'Dana Fictional', relationshipType: 'recruiter', email: 'dana@example.org', notes: "A's private contact note." }).expect(201)).body as { id: string };
+      expect((await b.get('/career/contacts').expect(200)).body).toEqual([]);
+      expect((await b.get('/career/tasks').expect(200)).body).toEqual([]);
+      expect((await b.get('/career/plan').expect(200)).body).toMatchObject({ top: [], backlog: [] });
+      await b.put(`/career/contacts/${aContact.id}`).send({ confidence: 'confirmed' }).expect(404);
+      await b.delete(`/career/contacts/${aContact.id}`).expect(404);
+      await b.post(`/career/contacts/${aContact.id}/draft`).send({ opportunityId: aOpp.opportunity.id }).expect(404);
 
       // B cannot change A's campaign, even knowing its id and version.
       await b.put(`/career/campaign/${aCamp.id}`).send({ expectedVersion: aCamp.configVersion, goal: 'advancement' }).expect(404);
@@ -431,6 +450,7 @@ for (const backend of BACKENDS) {
       // A's private note never leaks into B's export.
       const bExport = JSON.stringify((await b.get('/account/export').expect(200)).body);
       expect(bExport).not.toContain("A's private note");
+      expect(bExport).not.toContain("A's private contact note");
       expect(bExport).toContain("B's note");
       expect(bOpp.opportunity.id).not.toBe(aOpp.opportunity.id);
     });

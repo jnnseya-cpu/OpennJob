@@ -2,7 +2,7 @@ import type { Admin, Application, DomainEvent, Job, Notification, NotificationDe
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
-import type { ApplicationLink, Campaign, CampaignMilestone, CvRevision, EvidenceClaim, OpportunityRecord } from './career-types';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord } from './career-types';
 
 /** Thrown by createUser when the email address already has an account. */
 export class EmailTakenError extends Error {
@@ -136,6 +136,18 @@ export interface Repository {
   findMilestoneBySourceEvent(userId: string, sourceEventId: string): Promise<CampaignMilestone | undefined>;
   saveMilestone(milestone: CampaignMilestone): Promise<void>;
 
+  // JH-11 relationship CRM
+  listContacts(userId: string): Promise<CareerContact[]>;
+  getContact(userId: string, id: string): Promise<CareerContact | undefined>;
+  saveContact(contact: CareerContact): Promise<void>;
+  deleteContact(userId: string, id: string): Promise<void>;
+
+  // JH-12 follow-up tasks
+  listTasks(userId: string): Promise<CampaignTask[]>;
+  getTask(userId: string, id: string): Promise<CampaignTask | undefined>;
+  findTaskByDedupeKey(userId: string, dedupeKey: string): Promise<CampaignTask | undefined>;
+  saveTask(task: CampaignTask): Promise<void>;
+
   /** Removes every career-campaign row for the user (account deletion; InMemory uses it in deleteUser). */
   deleteCareerDataForUser(userId: string): Promise<void>;
 
@@ -197,6 +209,8 @@ export class InMemoryRepository implements Repository {
   private readonly opportunities = new Map<string, OpportunityRecord>();
   private readonly applicationLinks = new Map<string, ApplicationLink>();
   private readonly milestones: CampaignMilestone[] = [];
+  private readonly contacts = new Map<string, CareerContact>();
+  private readonly tasks = new Map<string, CampaignTask>();
   private readonly admins = new Map<string, Admin>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
@@ -478,6 +492,35 @@ export class InMemoryRepository implements Repository {
     else this.milestones.push({ ...milestone });
   }
 
+  async listContacts(userId: string) {
+    return [...this.contacts.values()].filter((c) => c.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async getContact(userId: string, id: string) {
+    const c = this.contacts.get(id);
+    return c && c.userId === userId ? c : undefined;
+  }
+  async saveContact(contact: CareerContact) {
+    this.contacts.set(contact.id, { ...contact, opportunityIds: [...contact.opportunityIds] });
+  }
+  async deleteContact(userId: string, id: string) {
+    const c = this.contacts.get(id);
+    if (c && c.userId === userId) this.contacts.delete(id);
+  }
+
+  async listTasks(userId: string) {
+    return [...this.tasks.values()].filter((t) => t.userId === userId).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+  }
+  async getTask(userId: string, id: string) {
+    const t = this.tasks.get(id);
+    return t && t.userId === userId ? t : undefined;
+  }
+  async findTaskByDedupeKey(userId: string, dedupeKey: string) {
+    return [...this.tasks.values()].find((t) => t.userId === userId && t.dedupeKey === dedupeKey);
+  }
+  async saveTask(task: CampaignTask) {
+    this.tasks.set(task.id, { ...task });
+  }
+
   async deleteCareerDataForUser(userId: string) {
     for (const [id, c] of this.campaigns) if (c.userId === userId) this.campaigns.delete(id);
     for (const [id, r] of this.cvRevisions) if (r.userId === userId) this.cvRevisions.delete(id);
@@ -485,6 +528,8 @@ export class InMemoryRepository implements Repository {
     for (const [id, o] of this.opportunities) if (o.userId === userId) this.opportunities.delete(id);
     for (const [id, l] of this.applicationLinks) if (l.userId === userId) this.applicationLinks.delete(id);
     for (let i = this.milestones.length - 1; i >= 0; i -= 1) if (this.milestones[i]?.userId === userId) this.milestones.splice(i, 1);
+    for (const [id, c] of this.contacts) if (c.userId === userId) this.contacts.delete(id);
+    for (const [id, t] of this.tasks) if (t.userId === userId) this.tasks.delete(id);
   }
 
   async createAdmin(admin: Admin) {

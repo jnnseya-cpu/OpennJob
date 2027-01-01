@@ -2,7 +2,7 @@ import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
 import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CvRevision, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -691,8 +691,103 @@ export class PostgresRepository implements Repository {
     );
   }
 
+  // ----- JH-11 relationship CRM -----
+  private contactOf(r: Row): CareerContact {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<CareerContact>({
+      id,
+      userId,
+      name: this.cipher.decrypt(r.name_enc as string, `career.contact:${userId}:${id}`),
+      role: r.role as string | null,
+      organisation: r.organisation as string | null,
+      email: r.email_enc ? this.cipher.decrypt(r.email_enc as string, `career.contact.email:${userId}:${id}`) : undefined,
+      link: r.link_enc ? this.cipher.decrypt(r.link_enc as string, `career.contact.link:${userId}:${id}`) : undefined,
+      source: r.source as string | null,
+      relationshipType: r.relationship_type as CareerContact['relationshipType'],
+      confidence: r.confidence as CareerContact['confidence'],
+      preferredChannel: r.preferred_channel as string | null,
+      lastInteractionAt: r.last_interaction_at ? iso(r.last_interaction_at) : undefined,
+      nextActionAt: r.next_action_at ? iso(r.next_action_at) : undefined,
+      replyState: r.reply_state as CareerContact['replyState'],
+      opportunityIds: (r.opportunity_ids as string[] | null) ?? [],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.contact.notes:${userId}:${id}`) : undefined,
+      followUpCount: Number(r.follow_up_count),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listContacts(userId: string): Promise<CareerContact[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_contacts WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.contactOf(r));
+  }
+  async getContact(userId: string, id: string): Promise<CareerContact | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_contacts WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.contactOf(rows[0]) : undefined;
+  }
+  async saveContact(c: CareerContact): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_contacts (id, user_id, name_enc, role, organisation, email_enc, link_enc, source, relationship_type, confidence, preferred_channel, last_interaction_at, next_action_at, reply_state, opportunity_ids, notes_enc, follow_up_count, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+       ON CONFLICT (id) DO UPDATE SET name_enc=EXCLUDED.name_enc, role=EXCLUDED.role, organisation=EXCLUDED.organisation, email_enc=EXCLUDED.email_enc, link_enc=EXCLUDED.link_enc, source=EXCLUDED.source, relationship_type=EXCLUDED.relationship_type, confidence=EXCLUDED.confidence, preferred_channel=EXCLUDED.preferred_channel, last_interaction_at=EXCLUDED.last_interaction_at, next_action_at=EXCLUDED.next_action_at, reply_state=EXCLUDED.reply_state, opportunity_ids=EXCLUDED.opportunity_ids, notes_enc=EXCLUDED.notes_enc, follow_up_count=EXCLUDED.follow_up_count, updated_at=EXCLUDED.updated_at`,
+      [
+        c.id, c.userId, this.cipher.encrypt(c.name, `career.contact:${c.userId}:${c.id}`), c.role ?? null, c.organisation ?? null,
+        c.email ? this.cipher.encrypt(c.email, `career.contact.email:${c.userId}:${c.id}`) : null,
+        c.link ? this.cipher.encrypt(c.link, `career.contact.link:${c.userId}:${c.id}`) : null,
+        c.source ?? null, c.relationshipType, c.confidence, c.preferredChannel ?? null, c.lastInteractionAt ?? null, c.nextActionAt ?? null,
+        c.replyState, JSON.stringify(c.opportunityIds), c.notes ? this.cipher.encrypt(c.notes, `career.contact.notes:${c.userId}:${c.id}`) : null,
+        c.followUpCount, c.createdAt, c.updatedAt,
+      ],
+    );
+  }
+  async deleteContact(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM career_contacts WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+
+  // ----- JH-12 follow-up tasks -----
+  private taskOf(r: Row): CampaignTask {
+    return present<CampaignTask>({
+      id: r.id as string,
+      userId: r.user_id as string,
+      opportunityId: r.opportunity_id as string | null,
+      applicationLinkId: r.application_link_id as string | null,
+      contactId: r.contact_id as string | null,
+      type: r.type as CampaignTask['type'],
+      dueAt: iso(r.due_at),
+      timezone: r.timezone as string,
+      sequenceIndex: Number(r.sequence_index),
+      status: r.status as CampaignTask['status'],
+      reason: r.reason as string,
+      dedupeKey: r.dedupe_key as string | null,
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listTasks(userId: string): Promise<CampaignTask[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 ORDER BY due_at ASC', [userId]);
+    return rows.map((r) => this.taskOf(r));
+  }
+  async getTask(userId: string, id: string): Promise<CampaignTask | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.taskOf(rows[0]) : undefined;
+  }
+  async findTaskByDedupeKey(userId: string, key: string): Promise<CampaignTask | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 AND dedupe_key = $2 LIMIT 1', [userId, key]);
+    return rows[0] ? this.taskOf(rows[0]) : undefined;
+  }
+  async saveTask(t: CampaignTask): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_tasks (id, user_id, opportunity_id, application_link_id, contact_id, type, due_at, timezone, sequence_index, status, reason, dedupe_key, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       ON CONFLICT (id) DO UPDATE SET type=EXCLUDED.type, due_at=EXCLUDED.due_at, timezone=EXCLUDED.timezone, sequence_index=EXCLUDED.sequence_index, status=EXCLUDED.status, reason=EXCLUDED.reason, dedupe_key=EXCLUDED.dedupe_key, updated_at=EXCLUDED.updated_at`,
+      [t.id, t.userId, t.opportunityId ?? null, t.applicationLinkId ?? null, t.contactId ?? null, t.type, t.dueAt, t.timezone, t.sequenceIndex, t.status, t.reason, t.dedupeKey ?? null, t.createdAt, t.updatedAt],
+    );
+  }
+
   async deleteCareerDataForUser(userId: string): Promise<void> {
     // Child-to-parent order; the users FK also cascades, but explicit deletion keeps parity with InMemory.
+    await this.db.query('DELETE FROM career_tasks WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_contacts WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM campaign_milestones WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM campaign_application_links WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM opportunity_records WHERE user_id = $1', [userId]);

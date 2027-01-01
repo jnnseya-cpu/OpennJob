@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CAMPAIGN_GOALS, CAMPAIGN_STATUSES, EVIDENCE_CLAIM_KINDS, MILESTONE_TYPES, OPPORTUNITY_SOURCE_TYPES } from '@opennjob/core';
+import { CAMPAIGN_GOALS, CAMPAIGN_STATUSES, CONTACT_CONFIDENCE, CONTACT_RELATIONSHIPS, CONTACT_REPLY_STATES, EVIDENCE_CLAIM_KINDS, MILESTONE_TYPES, OPPORTUNITY_SOURCE_TYPES } from '@opennjob/core';
 
 /**
  * Strict request schemas for the OpennJob campaign career routes. `.strict()` everywhere: an unknown
@@ -107,6 +107,48 @@ export const pursueSchema = z
   })
   .strict();
 export type PursueInput = z.infer<typeof pursueSchema>;
+
+export const createContactSchema = z
+  .object({
+    name: text(200),
+    role: optText(200),
+    organisation: optText(200),
+    email: optText(320),
+    link: optText(500),
+    source: optText(200),
+    relationshipType: z.enum(CONTACT_RELATIONSHIPS as unknown as [string, ...string[]]),
+    confidence: z.enum(CONTACT_CONFIDENCE as unknown as [string, ...string[]]).optional(),
+    preferredChannel: optText(60),
+    opportunityIds: z.array(text(64)).max(100).optional(),
+    notes: optText(5_000),
+  })
+  .strict();
+export type CreateContactInput = z.infer<typeof createContactSchema>;
+
+export const updateContactSchema = z
+  .object({
+    name: text(200).optional(),
+    role: optText(200),
+    organisation: optText(200),
+    email: optText(320),
+    link: optText(500),
+    relationshipType: z.enum(CONTACT_RELATIONSHIPS as unknown as [string, ...string[]]).optional(),
+    confidence: z.enum(CONTACT_CONFIDENCE as unknown as [string, ...string[]]).optional(),
+    preferredChannel: optText(60),
+    notes: optText(5_000),
+    opportunityIds: z.array(text(64)).max(100).optional(),
+    replyState: z.enum(CONTACT_REPLY_STATES as unknown as [string, ...string[]]).optional(),
+    lastInteractionAt: isoTimestamp.optional(),
+    nextActionAt: isoTimestamp.optional(),
+  })
+  .strict();
+export type UpdateContactInput = z.infer<typeof updateContactSchema>;
+
+export const draftMessageSchema = z.object({ opportunityId: text(64) }).strict();
+export type DraftMessageInput = z.infer<typeof draftMessageSchema>;
+
+export const taskStatusSchema = z.object({ status: z.enum(['done', 'cancelled', 'snoozed']) }).strict();
+export type TaskStatusInput = z.infer<typeof taskStatusSchema>;
 
 export const milestoneSchema = z
   .object({

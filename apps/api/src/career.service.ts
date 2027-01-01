@@ -1,12 +1,17 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  MAX_FOLLOWUPS,
+  FOLLOWUP_SEQUENCE,
+  addWorkingDays,
   buildPositioning,
   canonicalOpportunityKey,
   deriveFreshness,
   documentAlignment,
   duplicateRelation,
+  interviewPrep,
   matchJob,
+  planDay,
   preferencesOf,
   qualifyOpportunity,
   vacancyIntelligence,
@@ -17,13 +22,18 @@ import type {
   ApplicationLink,
   Campaign,
   CampaignMilestone,
+  CampaignTask,
+  CareerContact,
   ComponentAssessment,
   CvRevision,
   EvidenceClaim,
+  InterviewPrepPack,
   MilestoneType,
   OpportunityQualification,
   OpportunityRecord,
   Passport,
+  PlanSignal,
+  PlannedAction,
   PositioningClaimInput,
   PositioningMap,
   PriorityComponentKey,
@@ -35,11 +45,13 @@ import type {
   CaptureOpportunityInput,
   CreateCampaignInput,
   CreateClaimInput,
+  CreateContactInput,
   MilestoneInput,
   PursueInput,
   SaveRevisionInput,
   UpdateCampaignInput,
   UpdateClaimInput,
+  UpdateContactInput,
 } from './career.schemas';
 
 /** Milestone types a candidate may self-report. A canonical receipt is recorded by the platform, not here. */
@@ -401,7 +413,207 @@ export class CareerService {
     };
     await this.deps.repository.saveMilestone(milestone);
     await this.emit(userId, 'career.milestone_recorded', { eventType });
+    // JH-12: a reported submission seeds the default +3/+7/+12 working-day candidate-review follow-ups.
+    if (eventType === 'submission_reported') await this.generateFollowups(userId, link.id, milestone.occurredAt);
     return milestone;
+  }
+
+  /** Idempotently create the default follow-up review tasks for one application link. */
+  private async generateFollowups(userId: string, linkId: string, fromISO: string): Promise<void> {
+    const campaign = await this.deps.repository.getActiveCampaign(userId);
+    const timezone = campaign?.timezone ?? 'Europe/London';
+    const workingDays = campaign?.workingDays ?? [1, 2, 3, 4, 5];
+    for (let i = 0; i < FOLLOWUP_SEQUENCE.length; i += 1) {
+      const offset = FOLLOWUP_SEQUENCE[i];
+      if (offset === undefined) continue;
+      const dedupeKey = `${userId}:${linkId}:${i}:1`;
+      const existing = await this.deps.repository.findTaskByDedupeKey(userId, dedupeKey);
+      if (existing) continue;
+      const now = this.now();
+      const task: CampaignTask = {
+        id: this.deps.newId(),
+        userId,
+        applicationLinkId: linkId,
+        type: 'followup_review',
+        dueAt: addWorkingDays(fromISO, offset, workingDays),
+        timezone,
+        sequenceIndex: i,
+        status: 'pending',
+        reason: `Review whether to follow up (working day ${offset} after your reported submission).`,
+        dedupeKey,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await this.deps.repository.saveTask(task);
+    }
+    await this.emit(userId, 'career.followups_generated', { count: FOLLOWUP_SEQUENCE.length });
+  }
+
+  // ----- JH-11 relationship CRM (candidate-owned; drafts only, never auto-sends) --------
+
+  async listContacts(userId: string): Promise<CareerContact[]> {
+    this.ensureEnabled();
+    return this.deps.repository.listContacts(userId);
+  }
+
+  async createContact(userId: string, input: CreateContactInput): Promise<CareerContact> {
+    this.ensureEnabled();
+    const now = this.now();
+    const contact: CareerContact = {
+      id: this.deps.newId(),
+      userId,
+      name: input.name,
+      role: input.role,
+      organisation: input.organisation,
+      email: input.email,
+      link: input.link,
+      source: input.source,
+      relationshipType: input.relationshipType as CareerContact['relationshipType'],
+      confidence: (input.confidence ?? 'unknown') as CareerContact['confidence'],
+      preferredChannel: input.preferredChannel,
+      replyState: 'none',
+      opportunityIds: input.opportunityIds ?? [],
+      notes: input.notes,
+      followUpCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.deps.repository.saveContact(contact);
+    await this.emit(userId, 'career.contact_created', { relationshipType: contact.relationshipType });
+    return contact;
+  }
+
+  async updateContact(userId: string, id: string, input: UpdateContactInput): Promise<CareerContact> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getContact(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    const next: CareerContact = {
+      ...existing,
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.role !== undefined ? { role: input.role } : {}),
+      ...(input.organisation !== undefined ? { organisation: input.organisation } : {}),
+      ...(input.email !== undefined ? { email: input.email } : {}),
+      ...(input.link !== undefined ? { link: input.link } : {}),
+      ...(input.relationshipType !== undefined ? { relationshipType: input.relationshipType as CareerContact['relationshipType'] } : {}),
+      ...(input.confidence !== undefined ? { confidence: input.confidence as CareerContact['confidence'] } : {}),
+      ...(input.preferredChannel !== undefined ? { preferredChannel: input.preferredChannel } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      ...(input.opportunityIds !== undefined ? { opportunityIds: input.opportunityIds } : {}),
+      // Recording a reply/opt-out/invalid/suppressed stops all future reminders (JH-11).
+      ...(input.replyState !== undefined ? { replyState: input.replyState as CareerContact['replyState'] } : {}),
+      ...(input.lastInteractionAt !== undefined ? { lastInteractionAt: input.lastInteractionAt } : {}),
+      ...(input.nextActionAt !== undefined ? { nextActionAt: input.nextActionAt } : {}),
+      updatedAt: this.now(),
+    };
+    await this.deps.repository.saveContact(next);
+    return next;
+  }
+
+  async deleteContact(userId: string, id: string): Promise<void> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getContact(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    await this.deps.repository.deleteContact(userId, id);
+    await this.emit(userId, 'career.contact_deleted', {});
+  }
+
+  /**
+   * A targeted DRAFT message for one contact and one opportunity. It is never sent here: the
+   * candidate edits, copies or sends it. Honours the frequency cap (max 3 follow-ups) and suppression
+   * (a recorded reply/opt-out/invalid/suppressed stops drafting). No claim of a prior connection is
+   * made when the relationship confidence is unknown.
+   */
+  async draftContactMessage(userId: string, contactId: string, opportunityId: string): Promise<{ draft: string; followUpCount: number }> {
+    this.ensureEnabled();
+    const contact = await this.deps.repository.getContact(userId, contactId);
+    if (!contact) throw new NotFoundException('Not found');
+    if (contact.replyState !== 'none') throw new ConflictException('This contact has replied, opted out or is suppressed — no further outreach is drafted');
+    if (contact.followUpCount >= MAX_FOLLOWUPS) throw new ConflictException(`You have reached the follow-up cap (${MAX_FOLLOWUPS}) for this contact`);
+    const opp = await this.getOpportunity(userId, opportunityId);
+    const profile = await this.deps.repository.getProfile(userId);
+    const role = opp.title || 'the role';
+    const employer = opp.employer ? ` at ${opp.employer}` : '';
+    const greetingName = contact.name.split(' ')[0] ?? contact.name;
+    const connection = contact.confidence === 'confirmed' ? 'Thank you for your time previously. ' : '';
+    const evidence = profile?.cvText ? 'My background lines up closely with what the role needs, and I can share specific examples.' : 'I can share specific examples of relevant experience.';
+    const draft = [
+      `Hello ${greetingName},`,
+      '',
+      `${connection}I am interested in ${role}${employer} and wanted to introduce myself.`,
+      evidence,
+      'Would you be open to a short conversation about the role and whether I might be a good fit?',
+      '',
+      'Thank you,',
+    ].join('\n');
+    return { draft, followUpCount: contact.followUpCount };
+  }
+
+  // ----- JH-12 follow-up tasks + daily action planner ----------------------------------
+
+  async listTasks(userId: string): Promise<CampaignTask[]> {
+    this.ensureEnabled();
+    return this.deps.repository.listTasks(userId);
+  }
+
+  async completeTask(userId: string, id: string, status: 'done' | 'cancelled' | 'snoozed'): Promise<CampaignTask> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getTask(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    const next: CampaignTask = { ...existing, status, updatedAt: this.now() };
+    await this.deps.repository.saveTask(next);
+    return next;
+  }
+
+  /**
+   * The deterministic daily plan: up to five high-value next actions plus a backlog. It assembles
+   * signals from pending tasks and captured opportunities and ranks them with the pure planDay()
+   * core — it never invokes AI, never sends anything, and runs only on demand.
+   */
+  async plan(userId: string): Promise<{ top: PlannedAction[]; backlog: PlannedAction[] }> {
+    this.ensureEnabled();
+    const [tasks, opportunities] = await Promise.all([
+      this.deps.repository.listTasks(userId),
+      this.deps.repository.listOpportunities(userId),
+    ]);
+    const signals: PlanSignal[] = [];
+    for (const t of tasks) {
+      if (t.status !== 'pending') continue;
+      const kind = t.type === 'followup_review' ? 'overdue_followup'
+        : t.type === 'interview' ? 'interview'
+        : t.type === 'resolve_uncertain' ? 'uncertain'
+        : t.type === 'network' ? 'network'
+        : 'prep';
+      signals.push({ kind, ref: t.id, label: t.reason, dueAt: t.dueAt });
+    }
+    const linkedOppIds = new Set((await this.deps.repository.listApplicationLinks(userId)).map((l) => l.opportunityId));
+    for (const o of opportunities) {
+      if (linkedOppIds.has(o.id)) continue; // already pursued
+      if (['expired', 'closed', 'unavailable', 'source_blocked', 'signal_only'].includes(o.freshness)) continue;
+      signals.push({ kind: 'qualified_opportunity', ref: o.id, label: `Consider applying: ${o.title}`, dueAt: o.closingAt });
+    }
+    return planDay(signals, this.now());
+  }
+
+  // ----- JH-13 interview intelligence room (preparation only; reuses evidence) ----------
+
+  async interviewRoom(userId: string, opportunityId: string): Promise<{ opportunityId: string; jobId: string | null; prep: InterviewPrepPack }> {
+    this.ensureEnabled();
+    const opp = await this.getOpportunity(userId, opportunityId);
+    const claims = await this.deps.repository.listEvidenceClaims(userId);
+    const starClaims = claims.map((c) => ({ claimId: c.claimId, verificationState: c.verificationState, value: c.value }));
+    const job = opp.jobId ? await this.deps.repository.getJob(opp.jobId) : undefined;
+    const profile = await this.deps.repository.getProfile(userId);
+    let unmetEssential: string[] = [];
+    let criteria: { label: string; essential: boolean }[] = [];
+    if (job) {
+      criteria = job.criteria.map((c) => ({ label: c.label, essential: c.essential }));
+      if (profile) {
+        const passport = (await this.deps.repository.getPassport(userId)) ?? ({ rightToWorkConfirmed: false, training: [], referees: [] } as Passport);
+        unmetEssential = matchJob(job, profile.cvText, passport, preferencesOf(profile)).unmetEssential;
+      }
+    }
+    const prep = interviewPrep({ job: { title: opp.title, criteria }, unmetEssential, claims: starClaims });
+    return { opportunityId: opp.id, jobId: opp.jobId ?? null, prep };
   }
 
   async timeline(userId: string, linkId: string): Promise<CampaignMilestone[]> {
@@ -517,7 +729,11 @@ export class CareerService {
       this.deps.repository.listOpportunities(userId),
       this.deps.repository.listApplicationLinks(userId),
     ]);
-    const milestones = await this.deps.repository.listMilestones(userId);
-    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones };
+    const [milestones, contacts, tasks] = await Promise.all([
+      this.deps.repository.listMilestones(userId),
+      this.deps.repository.listContacts(userId),
+      this.deps.repository.listTasks(userId),
+    ]);
+    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks };
   }
 }

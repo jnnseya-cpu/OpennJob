@@ -279,6 +279,65 @@ export interface CampaignMilestone {
   createdAt: string;
 }
 
+// ----- JH-11 relationship CRM -----
+
+export const CONTACT_CONFIDENCE = ['confirmed', 'likely', 'unknown'] as const;
+export type ContactConfidence = (typeof CONTACT_CONFIDENCE)[number];
+export const CONTACT_REPLY_STATES = ['none', 'replied', 'opted_out', 'invalid', 'suppressed'] as const;
+export type ContactReplyState = (typeof CONTACT_REPLY_STATES)[number];
+export const CONTACT_RELATIONSHIPS = ['recruiter', 'hiring_manager', 'former_colleague', 'client', 'supplier', 'alumni', 'other'] as const;
+export type ContactRelationship = (typeof CONTACT_RELATIONSHIPS)[number];
+
+/** The maximum follow-ups to one contact/application (JH-11 frequency cap). */
+export const MAX_FOLLOWUPS = 3;
+
+export interface CareerContact {
+  id: string;
+  userId: string;
+  name: string;
+  role?: string;
+  organisation?: string;
+  email?: string;
+  link?: string;
+  source?: string;
+  relationshipType: ContactRelationship;
+  confidence: ContactConfidence;
+  preferredChannel?: string;
+  lastInteractionAt?: string;
+  nextActionAt?: string;
+  replyState: ContactReplyState;
+  opportunityIds: string[];
+  notes?: string;
+  followUpCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ----- JH-12 follow-up tasks -----
+
+export const CAMPAIGN_TASK_TYPES = ['followup_review', 'network', 'prep', 'interview', 'resolve_uncertain'] as const;
+export type CampaignTaskType = (typeof CAMPAIGN_TASK_TYPES)[number];
+export const CAMPAIGN_TASK_STATUSES = ['pending', 'done', 'cancelled', 'snoozed'] as const;
+export type CampaignTaskStatus = (typeof CAMPAIGN_TASK_STATUSES)[number];
+
+export interface CampaignTask {
+  id: string;
+  userId: string;
+  opportunityId?: string;
+  applicationLinkId?: string;
+  contactId?: string;
+  type: CampaignTaskType;
+  dueAt: string;
+  timezone: string;
+  sequenceIndex: number;
+  status: CampaignTaskStatus;
+  reason: string;
+  /** Uniqueness key userId:applicationLinkId:sequence:version to make generation idempotent. */
+  dedupeKey?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // ----- JH-06 candidate opportunity qualification (two distinct scores) -----
 
 /** The seven campaign-priority components and their default weights (sum 100). Versioned. */

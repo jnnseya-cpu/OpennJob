@@ -29,6 +29,9 @@ type Track = { kind: string; titleFamilies: string[]; confirmed: boolean; gapQue
 type Positioning = { headline?: string; tracks: Track[]; exclusions: string[]; summary: string; source: string };
 type Alignment = { overallScore: number; essential: { covered: number; total: number }; desirable: { covered: number; total: number }; missing: { label: string; essential: boolean }[]; uncertainty: string[] };
 type Studio = { alignment: Alignment; intelligence: { integrityFlags: { code: string; note: string }[]; gapsToClarify: string[] } };
+type PlannedAction = { ref: string; kind: string; label: string; reason: string };
+type Plan = { top: PlannedAction[]; backlog: PlannedAction[] };
+type Contact = { id: string; name: string; relationshipType: string; confidence: string; replyState: string; followUpCount: number };
 type Opportunity = {
   id: string;
   title: string;
@@ -64,6 +67,11 @@ export default function CampaignPage() {
   const [opps, setOpps] = useState<Opportunity[]>([]);
   const [positioning, setPositioning] = useState<Positioning | null>(null);
   const [aligns, setAligns] = useState<Record<string, Studio | 'none'>>({});
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [prep, setPrep] = useState<Record<string, { responsibilities: string[]; starBank: unknown[]; questionsForEmployer: string[] }>>({});
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [contactName, setContactName] = useState('');
+  const [contactRel, setContactRel] = useState('recruiter');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -88,10 +96,18 @@ export default function CampaignPage() {
     try {
       const s = await api<State>('/career/campaign');
       setState(s);
-      const [ev, list, pos] = await Promise.all([api<Evidence>('/career/evidence'), api<Opportunity[]>('/career/opportunities'), api<Positioning>('/career/positioning')]);
+      const [ev, list, pos, pl, cs] = await Promise.all([
+        api<Evidence>('/career/evidence'),
+        api<Opportunity[]>('/career/opportunities'),
+        api<Positioning>('/career/positioning'),
+        api<Plan>('/career/plan'),
+        api<Contact[]>('/career/contacts'),
+      ]);
       setEvidence(ev);
       setOpps(list);
       setPositioning(pos);
+      setPlan(pl);
+      setContacts(cs);
     } catch (e) {
       setErr(errorText(e));
     }
@@ -139,6 +155,23 @@ export default function CampaignPage() {
     } catch {
       setAligns((prev) => ({ ...prev, [id]: 'none' }));
     }
+  }
+
+  async function interviewPrep(id: string) {
+    try {
+      const r = await api<{ prep: { responsibilities: string[]; starBank: unknown[]; questionsForEmployer: string[] } }>(`/career/opportunities/${id}/interview`);
+      setPrep((prev) => ({ ...prev, [id]: r.prep }));
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
+
+  async function addContact() {
+    if (!contactName.trim()) return;
+    await run(async () => {
+      await api('/career/contacts', { method: 'POST', body: { name: contactName.trim(), relationshipType: contactRel } });
+      setContactName('');
+    });
   }
 
   async function qualify(id: string) {
@@ -207,6 +240,55 @@ export default function CampaignPage() {
         <p className="muted">Your profile CV stays the master — <Link href="/profile/">edit it here</Link>.</p>
       </section>
 
+      {plan && plan.top.length ? (
+        <section className="card">
+          <h2>Today&rsquo;s plan</h2>
+          <p className="muted">Deterministic priorities from your tasks and opportunities. Nothing is sent automatically.</p>
+          <ul className="opplist">
+            {plan.top.map((a) => (
+              <li key={a.ref}>
+                <span className="tag">{a.kind.replace(/_/g, ' ')}</span> {a.label}
+                <div className="muted">{a.reason}</div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {state.campaign ? (
+        <section className="card">
+          <h2>Network</h2>
+          <p className="muted">Your own contacts. OpennJob drafts outreach for you to review and send — it never sends on your behalf.</p>
+          <div className="row">
+            <input value={contactName} onChange={(e) => setContactName(e.target.value)} placeholder="Contact name" aria-label="Contact name" />
+            <select value={contactRel} onChange={(e) => setContactRel(e.target.value)} aria-label="Relationship">
+              <option value="recruiter">Recruiter</option>
+              <option value="hiring_manager">Hiring manager</option>
+              <option value="former_colleague">Former colleague</option>
+              <option value="client">Client</option>
+              <option value="supplier">Supplier</option>
+              <option value="alumni">Alumni</option>
+              <option value="other">Other</option>
+            </select>
+            <button onClick={addContact} disabled={busy || !contactName.trim()}>Add contact</button>
+          </div>
+          {contacts.length ? (
+            <ul className="opplist">
+              {contacts.map((c) => (
+                <li key={c.id}>
+                  <strong>{c.name}</strong> <span className="tag">{c.relationshipType.replace(/_/g, ' ')}</span>
+                  <span className="tag">{c.confidence}</span>
+                  {c.replyState !== 'none' ? <span className="tag">{c.replyState.replace(/_/g, ' ')}</span> : null}
+                  {c.followUpCount ? <span className="muted"> · {c.followUpCount} follow-up(s)</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted">No contacts yet.</p>
+          )}
+        </section>
+      ) : null}
+
       {positioning && positioning.tracks.length ? (
         <section className="card">
           <h2>Positioning</h2>
@@ -271,6 +353,15 @@ export default function CampaignPage() {
                           <div key={f.code} className="error">⚠ {f.note}</div>
                         ))}
                       </>
+                    );
+                  })()}
+                  {(() => {
+                    const p = prep[o.id];
+                    if (p === undefined) return <button className="linklike" onClick={() => interviewPrep(o.id)}>Interview prep</button>;
+                    return (
+                      <div className="muted">
+                        Prep: {p.responsibilities.length} responsibilities · {p.starBank.length} STAR example(s) · {p.questionsForEmployer.length} questions for the employer
+                      </div>
                     );
                   })()}
                 </li>
