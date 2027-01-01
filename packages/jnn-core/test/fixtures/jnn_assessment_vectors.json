@@ -1,0 +1,352 @@
+[
+  {
+    "schema_version": 1,
+    "assessment_id": "as_synthetic_1",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_1",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "criterion_results": [
+      {
+        "criterion_id": "criterion_cv",
+        "section": "CV",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "rev_1_cv",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_application",
+        "section": "APPLICATION",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_1_application",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_competency",
+        "section": "COMPETENCY",
+        "weight": 35,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "rev_1_competency",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_behaviour",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 2,
+        "source_refs": [
+          {
+            "revision_id": "rev_1_behaviour",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      }
+    ],
+    "test_completion": "COMPLETE",
+    "score_summary": {
+      "earned_points": "77.50",
+      "assessed_weight": 100,
+      "coverage_pct": "100.00",
+      "normalised_score_pct": "77.50",
+      "possible_min": "77.50",
+      "possible_max": "77.50"
+    },
+    "review_required": true,
+    "recommendation": "REVIEW_FOR_INTERVIEW"
+  },
+  {
+    "schema_version": 1,
+    "assessment_id": "as_synthetic_2",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_2",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+    "criterion_results": [
+      {
+        "criterion_id": "criterion_cv",
+        "section": "CV",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 3,
+        "source_refs": [
+          {
+            "revision_id": "rev_2_cv",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_application",
+        "section": "APPLICATION",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_2_application",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_competency",
+        "section": "COMPETENCY",
+        "weight": 35,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "criterion_behaviour",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 2,
+        "source_refs": [
+          {
+            "revision_id": "rev_2_behaviour",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      }
+    ],
+    "test_completion": "INCOMPLETE",
+    "score_summary": {
+      "earned_points": "51.25",
+      "assessed_weight": 65,
+      "coverage_pct": "65.00",
+      "normalised_score_pct": "78.85",
+      "possible_min": "51.25",
+      "possible_max": "86.25"
+    },
+    "review_required": true,
+    "recommendation": "CLARIFY_EVIDENCE"
+  },
+  {
+    "schema_version": 1,
+    "assessment_id": "as_synthetic_3",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_3",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "3333333333333333333333333333333333333333333333333333333333333333",
+    "criterion_results": [
+      {
+        "criterion_id": "criterion_cv",
+        "section": "CV",
+        "weight": 25,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "criterion_application",
+        "section": "APPLICATION",
+        "weight": 25,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "criterion_competency",
+        "section": "COMPETENCY",
+        "weight": 35,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      },
+      {
+        "criterion_id": "criterion_behaviour",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "UNKNOWN",
+        "band": null,
+        "source_refs": []
+      }
+    ],
+    "test_completion": "INCOMPLETE",
+    "score_summary": {
+      "earned_points": "0.00",
+      "assessed_weight": 0,
+      "coverage_pct": "0.00",
+      "normalised_score_pct": null,
+      "possible_min": "0.00",
+      "possible_max": "100.00"
+    },
+    "review_required": true,
+    "recommendation": "MANUAL_EQUIVALENT_ASSESSMENT"
+  },
+  {
+    "schema_version": 1,
+    "assessment_id": "as_synthetic_4",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_4",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+    "criterion_results": [
+      {
+        "criterion_id": "criterion_cv",
+        "section": "CV",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 0,
+        "source_refs": [
+          {
+            "revision_id": "rev_4_cv",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_application",
+        "section": "APPLICATION",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 0,
+        "source_refs": [
+          {
+            "revision_id": "rev_4_application",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_competency",
+        "section": "COMPETENCY",
+        "weight": 35,
+        "status": "ASSESSED",
+        "band": 0,
+        "source_refs": [
+          {
+            "revision_id": "rev_4_competency",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_behaviour",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 0,
+        "source_refs": [
+          {
+            "revision_id": "rev_4_behaviour",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      }
+    ],
+    "test_completion": "COMPLETE",
+    "score_summary": {
+      "earned_points": "0.00",
+      "assessed_weight": 100,
+      "coverage_pct": "100.00",
+      "normalised_score_pct": "0.00",
+      "possible_min": "0.00",
+      "possible_max": "0.00"
+    },
+    "review_required": true,
+    "recommendation": "REVIEW_CONCERNS"
+  },
+  {
+    "schema_version": 1,
+    "assessment_id": "as_synthetic_5",
+    "tenant_id": "tenant_jnn_synthetic",
+    "application_id": "app_synthetic_5",
+    "requisition_id": "req_synthetic_01",
+    "rubric_version": "rubric_1",
+    "blueprint_version": "blueprint_1",
+    "input_snapshot_hash": "5555555555555555555555555555555555555555555555555555555555555555",
+    "criterion_results": [
+      {
+        "criterion_id": "criterion_cv",
+        "section": "CV",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_5_cv",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_application",
+        "section": "APPLICATION",
+        "weight": 25,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_5_application",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_competency",
+        "section": "COMPETENCY",
+        "weight": 35,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_5_competency",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      },
+      {
+        "criterion_id": "criterion_behaviour",
+        "section": "BEHAVIOUR",
+        "weight": 15,
+        "status": "ASSESSED",
+        "band": 4,
+        "source_refs": [
+          {
+            "revision_id": "rev_5_behaviour",
+            "locator": "section:synthetic-evidence"
+          }
+        ]
+      }
+    ],
+    "test_completion": "COMPLETE",
+    "score_summary": {
+      "earned_points": "100.00",
+      "assessed_weight": 100,
+      "coverage_pct": "100.00",
+      "normalised_score_pct": "100.00",
+      "possible_min": "100.00",
+      "possible_max": "100.00"
+    },
+    "review_required": true,
+    "recommendation": "REVIEW_FOR_INTERVIEW"
+  }
+]
