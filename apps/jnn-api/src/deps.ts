@@ -9,6 +9,7 @@ import {
   sandboxSharedIdentity,
   type SharedIdentityPort,
 } from './identity';
+import { firstPartyOnlyJobBoard, type JobBoardPort } from './ports';
 
 /**
  * Everything the JNN-R app depends on, injected so tests can swap in fakes (the same pattern
@@ -22,6 +23,7 @@ export interface JnnDeps {
   repo: JnnRepository;
   issuer: TokenIssuer;
   sharedIdentity: SharedIdentityPort;
+  jobBoard: JobBoardPort;
 }
 
 /**
@@ -43,6 +45,7 @@ export function createDefaultDeps(env: NodeJS.ProcessEnv, overrides: Partial<Jnn
     repo: overrides.repo ?? new InMemoryJnnRepository(),
     issuer,
     sharedIdentity: overrides.sharedIdentity ?? notConnectedSharedIdentity,
+    jobBoard: overrides.jobBoard ?? firstPartyOnlyJobBoard,
   };
 }
 

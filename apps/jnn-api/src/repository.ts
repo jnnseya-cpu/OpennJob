@@ -8,6 +8,7 @@ import type {
   Requisition,
   RubricVersion,
 } from './crm-types';
+import type { Application, Job } from './job-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -90,6 +91,22 @@ export interface JnnRepository {
   createAdRevision(ad: AdRevision): Promise<void>;
   getAdRevision(id: string): Promise<AdRevision | undefined>;
   listAdRevisionsByRequisition(requisitionId: string): Promise<AdRevision[]>;
+
+  // Jobs
+  createJob(job: Job): Promise<void>;
+  getJob(id: string): Promise<Job | undefined>;
+  saveJob(job: Job): Promise<void>;
+  listJobsByTenant(tenantId: string): Promise<Job[]>;
+  listLiveJobs(): Promise<Job[]>;
+  findJobByRevision(requisitionId: string, frozenHash: string): Promise<Job | undefined>;
+
+  // Applications
+  createApplication(application: Application): Promise<void>;
+  getApplication(id: string): Promise<Application | undefined>;
+  saveApplication(application: Application): Promise<void>;
+  listApplicationsBySubject(subject: string): Promise<Application[]>;
+  findApplicationBySubjectAndJob(subject: string, jobId: string): Promise<Application | undefined>;
+  listApplicationsByJob(jobId: string): Promise<Application[]>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -253,4 +270,23 @@ export class InMemoryJnnRepository implements JnnRepository {
   createAdRevision = (a: AdRevision): Promise<void> => this.put(this.adRevisions, a);
   getAdRevision = (id: string): Promise<AdRevision | undefined> => this.get(this.adRevisions, id);
   listAdRevisionsByRequisition = (requisitionId: string): Promise<AdRevision[]> => this.list(this.adRevisions, (a) => a.requisitionId === requisitionId);
+
+  private readonly jobs = new Map<string, Job>();
+  private readonly applications = new Map<string, Application>();
+
+  createJob = (j: Job): Promise<void> => this.put(this.jobs, j);
+  getJob = (id: string): Promise<Job | undefined> => this.get(this.jobs, id);
+  saveJob = (j: Job): Promise<void> => this.put(this.jobs, j);
+  listJobsByTenant = (tenantId: string): Promise<Job[]> => this.list(this.jobs, (j) => j.tenantId === tenantId);
+  listLiveJobs = (): Promise<Job[]> => this.list(this.jobs, (j) => j.status === 'live');
+  findJobByRevision = (requisitionId: string, frozenHash: string): Promise<Job | undefined> =>
+    this.list(this.jobs, (j) => j.requisitionId === requisitionId && j.frozenHash === frozenHash).then((xs) => xs[0]);
+
+  createApplication = (a: Application): Promise<void> => this.put(this.applications, a);
+  getApplication = (id: string): Promise<Application | undefined> => this.get(this.applications, id);
+  saveApplication = (a: Application): Promise<void> => this.put(this.applications, a);
+  listApplicationsBySubject = (subject: string): Promise<Application[]> => this.list(this.applications, (a) => a.subject === subject);
+  findApplicationBySubjectAndJob = (subject: string, jobId: string): Promise<Application | undefined> =>
+    this.list(this.applications, (a) => a.subject === subject && a.jobId === jobId).then((xs) => xs[0]);
+  listApplicationsByJob = (jobId: string): Promise<Application[]> => this.list(this.applications, (a) => a.jobId === jobId);
 }

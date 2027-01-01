@@ -134,3 +134,24 @@ export const createRubricSchema = z
 export const createAdSchema = z.object({ locale: text(20), text: text(5000), rubricVersionId: optionalText(128) }).strict();
 export const attachMandateSchema = z.object({ mandateId: text(128) }).strict();
 export const setCreditSchema = z.object({ creditStatus: z.enum(CREDIT) }).strict();
+
+// ---- R03: publishing, public board, applications ----
+
+export const publishJobSchema = z
+  .object({
+    summary: text(2000),
+    location: text(200),
+    contractType: text(100),
+    channels: z.array(text(60)).max(10).default([]),
+  })
+  .strict();
+
+export const closeJobSchema = z.object({ reason: text(500) }).strict();
+
+export const applySchema = z
+  .object({
+    intakeMode: z.enum(['full', 'assisted_manual']).default('full'),
+    acceptTerms: z.literal(true),
+    accessibilitySupport: z.boolean().optional(),
+  })
+  .strict();
