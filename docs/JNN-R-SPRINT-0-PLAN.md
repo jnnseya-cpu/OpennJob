@@ -193,6 +193,26 @@ Nothing above is created in Sprint-0 beyond this plan; the layout is for the own
   deployed.** All paths are "logical until verified" against the live environment. No live outcome,
   provider status or employer readiness is simulated as real.
 
+## 9a. Progress — `packages/jnn-core` (contract layer built)
+
+The decision-free part of step 4 below is now built as an independent, framework-free workspace,
+`@jnn/core` (`packages/jnn-core/`), proven against the developer pack's own synthetic fixtures:
+
+- The **shared AI gateway request envelope**, the **shared communications command** and the
+  **role-specific composite assessment** contract, each validated strictly (unknown fields refused).
+- The **deterministic assessment score** (`scoreAssessment`), in exact integer arithmetic; a result
+  is checked against its own recomputed score, and there is no automatic hiring decision
+  (`review_required` is always true).
+- The **hard boundary rules**: `VERYX` is never a product id, and no gateway envelope may carry a
+  field that would debit an applicant's credit.
+- The **optional VERYX workforce bridge** event envelope, **off by default** (`BRIDGE_ENABLED =
+  false`), with closed `data` schemas so no raw personal data can travel in an event.
+- 28 vitest cases mirror the pack's positive fixtures and its negative cases.
+
+This is still **not implementation proof** (per §9): it is offline contract validation, not a live
+deployment. The remaining items below (real domain, identity provider, comms/AI providers, legal
+sign-off, the recruitment product itself) still need the owner decisions in §8 before more JNN code.
+
 ## 10. Recommended Sprint-0 sequence (once approved)
 
 1. Verify the live environment: domain, edge router, deploy/rollback, provider gateways and terms,
