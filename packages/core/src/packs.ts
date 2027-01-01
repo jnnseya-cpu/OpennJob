@@ -129,9 +129,15 @@ export const FRANCOPHONE_AFRICA: readonly string[] = [
   'BF', 'BI', 'BJ', 'CD', 'CF', 'CG', 'CI', 'CM', 'DJ', 'DZ', 'GA', 'GN', 'KM', 'MA', 'MG', 'ML', 'MR', 'NE', 'RW', 'SN', 'TD', 'TG', 'TN',
 ];
 
-/** Whole words only (an optional plural "s" is allowed), so "metro" does not match "metropolitan" and "nurse" does not match "nursery". */
-const any = (text: string, keywords: readonly string[]): boolean =>
-  keywords.some((k) => new RegExp(`(?<![\\p{L}\\p{N}])${k.trim().split(/\s+/).map(escapeRegExp).join('\\s+')}s?(?![\\p{L}\\p{N}])`, 'iu').test(text));
+/** A whole-word (optional plural "s") matcher for one keyword, so "metro" does not match "metropolitan" and "nurse" does not match "nursery". */
+const matches = (text: string, keyword: string): boolean =>
+  new RegExp(`(?<![\\p{L}\\p{N}])${keyword.trim().split(/\s+/).map(escapeRegExp).join('\\s+')}s?(?![\\p{L}\\p{N}])`, 'iu').test(text);
+
+/** Whole words only, as above. */
+const any = (text: string, keywords: readonly string[]): boolean => keywords.some((k) => matches(text, k));
+
+/** How many distinct keywords of a set appear in the text (whole words only). */
+const countHits = (text: string, keywords: readonly string[]): number => keywords.reduce((n, k) => (matches(text, k) ? n + 1 : n), 0);
 
 const HEALTHCARE = [
   'nurse', 'nursing', 'midwife', 'midwifery', 'healthcare assistant', 'health care assistant', 'care assistant', 'support worker', 'carer',
@@ -164,4 +170,30 @@ export function classifyPack(job: Pick<Job, 'title' | 'description'> & Partial<P
   if (any(text, DIASPORA)) return 'fr';
   if (country && FRANCOPHONE_AFRICA.includes(country) && (sector !== undefined || (job.language ?? detectLanguage(text)) === 'fr')) return 'fr';
   return sector;
+}
+
+/** The industry lexicons, mapped to their pack. Same keywords classifyPack uses for a single job. */
+const PACK_LEXICONS: readonly { id: PackId; keywords: readonly string[] }[] = [
+  { id: 'hc', keywords: HEALTHCARE },
+  { id: 'dc', keywords: DATA_CENTRE },
+  { id: 'rail', keywords: RAIL },
+  { id: 'en', keywords: ENERGY },
+  { id: 'con', keywords: CONSTRUCTION },
+  { id: 'fr', keywords: DIASPORA },
+];
+
+/**
+ * The industry packs a person's CV (or any free text) points to, most relevant first. OpennJob
+ * uses this to adapt to each individual user — their credential passport, interview questions and
+ * the default matches view — the way the pilot was tailored to one field. It is the same keyword
+ * lexicons that classify a single job, counted per pack and ranked by how many distinct keywords
+ * hit (ties keep the order above). A heuristic: it can be wrong, and it is only a default the
+ * person can change. Returns [] when nothing matches, and OpennJob then shows every pack, as before.
+ * It never decides which declarations a form asks — that always follows the job — and never answers one.
+ */
+export function detectPacks(text: string): PackId[] {
+  return PACK_LEXICONS.map((p) => ({ id: p.id, hits: countHits(text, p.keywords) }))
+    .filter((p) => p.hits > 0)
+    .sort((a, b) => b.hits - a.hits)
+    .map((p) => p.id);
 }

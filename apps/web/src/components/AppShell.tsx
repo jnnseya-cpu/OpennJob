@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, errorText, isSignedIn, onSessionChange, restoreSession, takeNextPath } from '../lib/api';
-import { PACKS } from '../lib/core';
+import { PACKS, detectPacks } from '../lib/core';
 import { ThemeToggle } from './ThemeToggle';
 import { SiteFooter } from './SiteFooter';
-import type { Application, Mode, PackId, PublicUser } from '../lib/types';
+import type { Application, Mode, PackId, Profile, PublicUser } from '../lib/types';
 
 /** Shown until the API answers with the real bar (GET /agent/interview-rates, or an agent run). */
 export const DEFAULT_THRESHOLD = 80;
@@ -84,12 +84,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [unverified, setUnverified] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState('');
+  // True once the person has an explicit pack choice (stored, or set this session). Until then the
+  // pack follows their industries, so OpennJob adapts to each user without them picking anything.
+  const packChosen = useRef(false);
 
   useEffect(() => {
     const m = readPref('opennjob.mode');
     if (m === 'review' || m === 'hybrid' || m === 'auto') setModeState(m);
     const p = readPref('opennjob.pack');
-    if (p === 'all' || PACKS.some((x) => x.id === p)) setPackState(p as PackChoice);
+    if (p === 'all' || PACKS.some((x) => x.id === p)) {
+      packChosen.current = true;
+      setPackState(p as PackChoice);
+    }
     const update = () => setSignedIn(isSignedIn());
     // "Keep me signed in": with no live session, renew it from the kept token before deciding.
     if (isSignedIn()) update();
@@ -137,6 +143,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (signedIn) refreshWaiting();
   }, [signedIn, pathname, refreshWaiting]);
 
+  // Adapt to the person: until they pick a pack themselves, default the experience to their own
+  // industries (the ones they set on their Profile, or auto-detected from their CV). One industry
+  // focuses the matches, questions and passport on it; the primary one leads when there are several.
+  useEffect(() => {
+    if (!signedIn || packChosen.current) return;
+    api<Profile>('/profile')
+      .then((p) => {
+        if (packChosen.current) return;
+        const resolved = p.preferences?.industries?.length ? p.preferences.industries : detectPacks(p.cvText);
+        if (resolved[0] && PACKS.some((x) => x.id === resolved[0])) setPackState(resolved[0]);
+      })
+      .catch(() => undefined);
+  }, [signedIn]);
+
   const state = useMemo<AppState>(
     () => ({
       mode,
@@ -146,6 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       },
       pack,
       setPack: (p) => {
+        packChosen.current = true;
         setPackState(p);
         writePref('opennjob.pack', p);
       },

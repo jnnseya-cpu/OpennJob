@@ -91,6 +91,15 @@ export interface Preferences {
    * score bar for automatic applications rises until applications at or above it reach this.
    */
   targetInterviewRate?: number;
+  /**
+   * The person's industries, most relevant first (ids from the pack registry, e.g. ["con", "rail"]).
+   * OpennJob tailors the experience to these — the credential passport, interview questions and the
+   * default matches view — the way the pilot was tailored to one field. Absent or empty means
+   * OpennJob auto-detects them from the CV (detectPacks) and shows all packs until it has a CV. The
+   * person can change them on their Profile; this never decides which declarations a form asks (that
+   * follows the job), and never answers one.
+   */
+  industries?: PackId[];
 }
 
 export interface Profile {

@@ -137,6 +137,9 @@ test('profile: details, CV, preferences and the credential passport are saved th
   await page.getByLabel('Postcode').fill(POSTCODE);
   await page.getByLabel('CV', { exact: true }).fill(CV);
 
+  // OpennJob adapts to the person: it reads the industry straight from the CV (here, healthcare).
+  await expect(page.getByRole('group', { name: 'Your industries' }).getByRole('button', { name: 'Healthcare' })).toHaveAttribute('aria-pressed', 'true');
+
   // Nothing selected means everything; choose English, then two countries and a city.
   await page.getByRole('group', { name: 'Languages you speak' }).getByRole('button', { name: 'English' }).click();
   await page.getByLabel('Add a country').selectOption('GB');

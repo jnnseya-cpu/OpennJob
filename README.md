@@ -658,6 +658,12 @@ are the ones the product demo uses.
   description (healthcare first; then the francophone pack for a job in a French-speaking
   African country or about the diaspora; then data centres, rail, energy, construction).
   It returns nothing for a job that fits no pack. It is a keyword heuristic.
+- `detectPacks(cvText)` does the same for a person, returning their industries most-relevant
+  first. OpennJob adapts to each individual user with it: until the person sets their own
+  industries on the Profile (stored in `preferences.industries`), their matches, interview
+  questions and credential passport default to what their CV shows — the way the pilot was
+  tailored to one field, now per user. It never decides which declarations a form asks (that
+  always follows the job) and never answers one. The person can change or clear their industries.
 - A job may carry `requiredCredential` (`pin`, `sc`, ...). `requiresRegistration: true`
   still works and means `requiredCredential: 'pin'`. A job is only "eligible" when that
   credential is in the passport. OpennJob stores what the user typed and verifies none of

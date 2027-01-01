@@ -72,6 +72,8 @@ export const preferencesSchema = z
     targetEmployers: z.array(text(80)).max(60).optional().transform((v) => (v?.length ? unique(v) : undefined)),
     // The interview rate the person aims for: the automatic bar rises toward it as outcomes come in.
     targetInterviewRate: z.number().int().min(5).max(100).optional(),
+    // The person's industries (pack ids). Empty or absent: OpennJob auto-detects them from the CV.
+    industries: z.array(z.enum(PACK_IDS as [string, ...string[]])).max(PACK_IDS.length).optional().transform((v) => (v?.length ? unique(v) : undefined)),
   })
   .strict();
 

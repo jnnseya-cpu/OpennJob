@@ -95,6 +95,15 @@ describe('PUT/GET /profile: preferences', () => {
     expect((await t.api.get('/profile').expect(200)).body.preferences).toEqual(expected);
   });
 
+  it('stores the person\'s chosen industries as an override, de-duplicated, and rejects unknown pack ids', async () => {
+    t = await createTestApp();
+    const res = await t.api.put('/profile').send({ ...PROFILE, preferences: { languages: [], countries: [], cities: [], industries: ['con', 'rail', 'con'] } }).expect(200);
+    expect(res.body.preferences.industries).toEqual(['con', 'rail']);
+    expect((await t.api.get('/profile').expect(200)).body.preferences.industries).toEqual(['con', 'rail']);
+    const bad = await t.api.put('/profile').send({ ...PROFILE, preferences: { industries: ['con', 'not-a-pack'] } }).expect(400);
+    expect(bad.body.issues.map((i: { path: string }) => i.path)).toContain('preferences.industries.1');
+  });
+
   it('accepts empty lists and missing lists: nothing selected', async () => {
     t = await createTestApp();
     expect((await t.api.put('/profile').send({ ...PROFILE, preferences: {} }).expect(200)).body.preferences).toEqual({ languages: [], countries: [], cities: [] });

@@ -7,7 +7,7 @@ import { BarList } from '../../components/Charts';
 import { ScreeningForm } from '../../components/ScreeningForm';
 import { ApiError, api, errorText, upload } from '../../lib/api';
 import { EMPLOYER_LISTS } from '../../lib/employer-lists';
-import { COUNTRIES, KNOWN_CITIES, LANGUAGES, OUTCOMES_BEFORE_LEARNING, PACKS, WORK_RIGHTS_BASES, cityCountry, countryName, getPack } from '../../lib/core';
+import { COUNTRIES, KNOWN_CITIES, LANGUAGES, OUTCOMES_BEFORE_LEARNING, PACKS, WORK_RIGHTS_BASES, cityCountry, countryName, detectPacks, getPack } from '../../lib/core';
 import type { PackCredentialField } from '../../lib/core';
 import type { CvExtraction, Passport, PassportView, Profile, PublicUser } from '../../lib/types';
 
@@ -21,6 +21,8 @@ interface Prefs {
   searchTypes?: string[];
   minScore?: number | undefined;
   targetInterviewRate?: number | undefined;
+  /** The person's industries (pack ids). Empty means "use whatever OpennJob detects from my CV". */
+  industries?: string[];
 }
 
 /**
@@ -151,6 +153,7 @@ export default function ProfilePage() {
             ...(preferences?.searchTypes?.length ? { searchTypes: preferences.searchTypes } : {}),
             ...(typeof preferences?.minScore === 'number' ? { minScore: preferences.minScore } : {}),
             ...(typeof preferences?.targetInterviewRate === 'number' ? { targetInterviewRate: preferences.targetInterviewRate } : {}),
+            ...(preferences?.industries?.length ? { industries: preferences.industries } : {}),
           });
           setEmployersText((preferences?.targetEmployers ?? []).join('\n'));
           setTitlesText((preferences?.searchTitles ?? []).join('\n'));
@@ -201,6 +204,10 @@ export default function ProfilePage() {
     [prefs.countries],
   );
   const countryOptions = useMemo(() => [...COUNTRIES].sort((a, b) => a.name.localeCompare(b.name)), []);
+  // The industries OpennJob reads from the person's CV; the default until they choose their own.
+  const detectedIndustries = useMemo(() => detectPacks(details.cvText), [details.cvText]);
+  const chosenIndustries = prefs.industries ?? detectedIndustries;
+  const usingDetected = prefs.industries === undefined;
 
   const set = (key: keyof Details) => (e: { target: { value: string } }) => setDetails((d) => ({ ...d, [key]: e.target.value }));
 
@@ -287,7 +294,7 @@ export default function ProfilePage() {
     setProfileMsg(undefined);
     try {
       const { addressLine2, ...rest } = details;
-      await api('/profile', { method: 'PUT', body: { ...rest, ...(addressLine2.trim() ? { addressLine2 } : {}), preferences: { languages: prefs.languages, countries: prefs.countries, cities: prefs.cities, ...(prefs.searchTypes?.length ? { searchTypes: prefs.searchTypes } : {}), ...(prefs.minScore ? { minScore: prefs.minScore } : {}), ...(prefs.targetInterviewRate ? { targetInterviewRate: prefs.targetInterviewRate } : {}), ...(employerList(employersText).length ? { targetEmployers: employerList(employersText) } : {}), ...(employerList(titlesText).length ? { searchTitles: employerList(titlesText).slice(0, 12) } : {}) } } });
+      await api('/profile', { method: 'PUT', body: { ...rest, ...(addressLine2.trim() ? { addressLine2 } : {}), preferences: { languages: prefs.languages, countries: prefs.countries, cities: prefs.cities, ...(prefs.searchTypes?.length ? { searchTypes: prefs.searchTypes } : {}), ...(prefs.minScore ? { minScore: prefs.minScore } : {}), ...(prefs.targetInterviewRate ? { targetInterviewRate: prefs.targetInterviewRate } : {}), ...(prefs.industries?.length ? { industries: prefs.industries } : {}), ...(employerList(employersText).length ? { targetEmployers: employerList(employersText) } : {}), ...(employerList(titlesText).length ? { searchTitles: employerList(titlesText).slice(0, 12) } : {}) } } });
       setProfileMsg({ ok: true, text: 'Profile saved. Your matches use it from now on.' });
     } catch (err) {
       setProfileMsg({ ok: false, text: errorText(err) });
@@ -425,6 +432,25 @@ export default function ProfilePage() {
                 </div>
               </div>
             ) : null}
+          </section>
+
+          <section className="card" aria-label="Your industries">
+            <span className="label">Your industries</span>
+            <p className="small muted">
+              OpennJob tailors your matches, interview questions and credential passport to these.
+              {usingDetected ? ' Detected from your CV — change any that are wrong, or add others.' : ' You have set these yourself; clear them all to go back to what your CV shows.'}
+            </p>
+            <div className="row" role="group" aria-label="Your industries">
+              {PACKS.map((p) => {
+                const on = chosenIndustries.includes(p.id);
+                return (
+                  <button key={p.id} type="button" className={`chip ${on ? '' : 'plain'}`} aria-pressed={on} onClick={() => setPrefs((pr) => ({ ...pr, industries: toggle(pr.industries ?? detectedIndustries, p.id) }))}>
+                    {p.name}
+                  </button>
+                );
+              })}
+            </div>
+            {chosenIndustries.length === 0 ? <p className="small muted">None chosen: OpennJob shows every industry until your CV or your choices point to one.</p> : null}
           </section>
 
           <section className="card">

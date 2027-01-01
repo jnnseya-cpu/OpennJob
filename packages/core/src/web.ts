@@ -6,7 +6,7 @@
  */
 export type { PackId, Mode, Preferences, Profile, Passport, Referee, TrainingRecord, DbsDetails, Application, ApplicationStatus, JobLanguage } from './types';
 export { MODES } from './types';
-export { PACKS, PACK_IDS, getPack, credentialLabel } from './packs';
+export { PACKS, PACK_IDS, getPack, credentialLabel, classifyPack, detectPacks } from './packs';
 export type { Pack, PackDeclaration, PackCredentialField } from './packs';
 export { REGIONS, REGION_IDS, COUNTRIES, KNOWN_CITIES, countryName, cityCountry } from './geo';
 export type { Region, Country } from './geo';

@@ -190,7 +190,7 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         const bare = (await repo.getProfile(a)) as Profile;
         expect('addressLine2' in bare).toBe(false);
         expect('preferences' in bare).toBe(false);
-        const full = profile({ addressLine2: 'Flat 3', preferences: { languages: ['French'], countries: ['GB', 'CD'], cities: ['Kinshasa'] } });
+        const full = profile({ addressLine2: 'Flat 3', preferences: { languages: ['French'], countries: ['GB', 'CD'], cities: ['Kinshasa'], industries: ['con', 'rail'] } });
         await repo.saveProfile(a, full);
         expect(await repo.getProfile(a)).toEqual(full);
         const empty = profile({ preferences: { languages: [], countries: [], cities: [] } });
