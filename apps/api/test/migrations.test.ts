@@ -12,7 +12,7 @@ const REAL = loadMigrations(defaultMigrationsDir({}));
 
 describe('migration files', () => {
   it('are versioned, ordered and checksummed, and wrap nothing in their own transaction', () => {
-    expect(REAL.map((m) => `${m.version}_${m.name}`)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins']);
+    expect(REAL.map((m) => `${m.version}_${m.name}`)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist']);
     for (const m of REAL) {
       expect(m.checksum).toMatch(/^[0-9a-f]{64}$/);
       // The runner supplies the transaction; a COMMIT inside a file would end it early.
@@ -62,13 +62,13 @@ describe.skipIf(!hasPostgres)('running migrations against a live PostgreSQL', ()
     (await client.query('SELECT table_name FROM information_schema.tables WHERE table_schema = $1 ORDER BY 1', [db.schema])).rows.map((r) => r.table_name as string);
 
   it('reports everything as pending on an empty database', async () => {
-    expect(await pendingMigrations(client, REAL)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins']);
+    expect(await pendingMigrations(client, REAL)).toEqual(['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist']);
     expect(await tables()).toEqual([]);
   });
 
   it('applies every migration once, in order, and records each in schema_migrations', async () => {
     const first = await runMigrations(client, REAL);
-    expect(first).toEqual({ applied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins'], alreadyApplied: [], newer: [] });
+    expect(first).toEqual({ applied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist'], alreadyApplied: [], newer: [] });
     expect(await tables()).toEqual(['admins', 'applications', 'auth_tokens', 'credit_entries', 'events', 'jobs', 'notification_deliveries', 'notification_preferences', 'notifications', 'passports', 'platform_claims', 'platform_settings', 'profiles', 'rate_limit_windows', 'schema_migrations', 'screening_answers', 'standing_authorisations', 'usage_records', 'users']);
     const recorded = (await client.query('SELECT version, name, checksum, applied_at FROM schema_migrations ORDER BY version')).rows;
     expect(recorded.map((r) => [r.version, r.name, r.checksum])).toEqual(REAL.map((m) => [m.version, m.name, m.checksum]));
@@ -80,7 +80,7 @@ describe.skipIf(!hasPostgres)('running migrations against a live PostgreSQL', ()
     await client.query("INSERT INTO users (id, email, password_hash, accepted_terms_version, accepted_privacy_version, consent_at) VALUES ('keep', 'keep@example.org', 'x', 't', 'p', now())");
     const before = (await client.query('SELECT version, applied_at FROM schema_migrations ORDER BY version')).rows;
     for (let i = 0; i < 2; i += 1) {
-      expect(await runMigrations(client, REAL)).toEqual({ applied: [], alreadyApplied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins'], newer: [] });
+      expect(await runMigrations(client, REAL)).toEqual({ applied: [], alreadyApplied: ['001_initial_schema', '002_accounts_and_encryption', '003_notifications', '004_applying', '005_refresh_tokens', '006_more_job_sources', '007_link_and_career_sites', '008_profile_pictures', '009_credits', '010_admins', '011_career_campaign', '012_career_crm_tasks', '013_career_offers_watchlist'], newer: [] });
     }
     expect((await client.query('SELECT version, applied_at FROM schema_migrations ORDER BY version')).rows).toEqual(before);
     expect((await client.query('SELECT id FROM users')).rows).toEqual([{ id: 'keep' }]);

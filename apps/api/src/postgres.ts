@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
 import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -447,6 +448,467 @@ export class PostgresRepository implements Repository {
 
   async deleteCreditForUser(userId: string): Promise<void> {
     await this.db.query('DELETE FROM credit_entries WHERE user_id = $1', [userId]);
+  }
+
+  // ----- OpennJob campaign career campaign (encrypted free text; non-sensitive metadata in columns) --
+
+  private campaignOf(r: Row): Campaign {
+    return {
+      id: r.id as string,
+      userId: r.user_id as string,
+      status: r.status as Campaign['status'],
+      goal: r.goal as Campaign['goal'],
+      timezone: r.timezone as string,
+      workingDays: r.working_days as number[],
+      dailyApplicationTarget: Number(r.daily_application_target),
+      dailyContactTarget: Number(r.daily_contact_target),
+      enabledTasks: r.enabled_tasks as Campaign['enabledTasks'],
+      hardConstraints: r.hard_constraints as string[],
+      configVersion: Number(r.config_version),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    };
+  }
+  async getActiveCampaign(userId: string): Promise<Campaign | undefined> {
+    const { rows } = await this.db.query("SELECT * FROM career_campaigns WHERE user_id = $1 AND status = 'active' LIMIT 1", [userId]);
+    return rows[0] ? this.campaignOf(rows[0]) : undefined;
+  }
+  async getCampaign(userId: string, id: string): Promise<Campaign | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_campaigns WHERE user_id = $1 AND id = $2', [userId, id]);
+    return rows[0] ? this.campaignOf(rows[0]) : undefined;
+  }
+  async listCampaigns(userId: string): Promise<Campaign[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_campaigns WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.campaignOf(r));
+  }
+  async saveCampaign(c: Campaign): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_campaigns (id, user_id, status, goal, timezone, working_days, daily_application_target, daily_contact_target, enabled_tasks, hard_constraints, config_version, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, goal=EXCLUDED.goal, timezone=EXCLUDED.timezone, working_days=EXCLUDED.working_days,
+         daily_application_target=EXCLUDED.daily_application_target, daily_contact_target=EXCLUDED.daily_contact_target, enabled_tasks=EXCLUDED.enabled_tasks,
+         hard_constraints=EXCLUDED.hard_constraints, config_version=EXCLUDED.config_version, updated_at=EXCLUDED.updated_at`,
+      [c.id, c.userId, c.status, c.goal, c.timezone, json(c.workingDays), c.dailyApplicationTarget, c.dailyContactTarget, json(c.enabledTasks), json(c.hardConstraints), c.configVersion, c.createdAt, c.updatedAt],
+    );
+  }
+
+  private cvRevisionOf(r: Row): CvRevision {
+    const userId = r.user_id as string;
+    return present<CvRevision>({
+      id: r.id as string,
+      userId,
+      revisionNo: Number(r.revision_no),
+      cvText: this.cipher.decrypt(r.cv_text as string, `career.cv:${userId}:${r.id as string}`),
+      contentHash: r.content_hash as string,
+      origin: r.origin as CvRevision['origin'],
+      sourceLocator: r.source_locator as string | null,
+      supersedesId: r.supersedes_id as string | null,
+      confirmationState: r.confirmation_state as CvRevision['confirmationState'],
+      createdAt: iso(r.created_at),
+    });
+  }
+  async listCvRevisions(userId: string): Promise<CvRevision[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_cv_revisions WHERE user_id = $1 ORDER BY revision_no DESC', [userId]);
+    return rows.map((r) => this.cvRevisionOf(r));
+  }
+  async getCvRevision(userId: string, id: string): Promise<CvRevision | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_cv_revisions WHERE user_id = $1 AND id = $2', [userId, id]);
+    return rows[0] ? this.cvRevisionOf(rows[0]) : undefined;
+  }
+  async findCvRevisionByHash(userId: string, contentHash: string): Promise<CvRevision | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_cv_revisions WHERE user_id = $1 AND content_hash = $2 LIMIT 1', [userId, contentHash]);
+    return rows[0] ? this.cvRevisionOf(rows[0]) : undefined;
+  }
+  async saveCvRevision(rev: CvRevision): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_cv_revisions (id, user_id, revision_no, cv_text, content_hash, origin, source_locator, supersedes_id, confirmation_state, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (id) DO UPDATE SET confirmation_state=EXCLUDED.confirmation_state`,
+      [rev.id, rev.userId, rev.revisionNo, this.cipher.encrypt(rev.cvText, `career.cv:${rev.userId}:${rev.id}`), rev.contentHash, rev.origin, rev.sourceLocator ?? null, rev.supersedesId ?? null, rev.confirmationState, rev.createdAt],
+    );
+  }
+
+  private claimOf(r: Row): EvidenceClaim {
+    const userId = r.user_id as string;
+    const claimId = r.claim_id as string;
+    return present<EvidenceClaim>({
+      claimId,
+      userId,
+      revisionId: r.revision_id as string,
+      kind: r.kind as EvidenceClaim['kind'],
+      value: JSON.parse(this.cipher.decrypt(r.value as string, `career.claim:${userId}:${claimId}`)) as Record<string, unknown>,
+      evidenceSnippet: r.evidence_snippet ? this.cipher.decrypt(r.evidence_snippet as string, `career.claim.snippet:${userId}:${claimId}`) : undefined,
+      sourceLocator: r.source_locator as string | null,
+      verificationState: r.verification_state as EvidenceClaim['verificationState'],
+      confidence: (r.confidence as EvidenceClaim['confidence'] | null) ?? undefined,
+      confirmedAt: r.confirmed_at ? iso(r.confirmed_at) : undefined,
+      supersedes: r.supersedes as string | null,
+      sensitive: r.sensitive as boolean,
+      version: Number(r.version),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listEvidenceClaims(userId: string): Promise<EvidenceClaim[]> {
+    const { rows } = await this.db.query('SELECT * FROM evidence_claims WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.claimOf(r));
+  }
+  async getEvidenceClaim(userId: string, claimId: string): Promise<EvidenceClaim | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM evidence_claims WHERE user_id = $1 AND claim_id = $2', [userId, claimId]);
+    return rows[0] ? this.claimOf(rows[0]) : undefined;
+  }
+  async saveEvidenceClaim(c: EvidenceClaim): Promise<void> {
+    await this.db.query(
+      `INSERT INTO evidence_claims (claim_id, user_id, revision_id, kind, value, evidence_snippet, source_locator, verification_state, confidence, confirmed_at, supersedes, sensitive, version, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       ON CONFLICT (claim_id) DO UPDATE SET revision_id=EXCLUDED.revision_id, kind=EXCLUDED.kind, value=EXCLUDED.value, evidence_snippet=EXCLUDED.evidence_snippet,
+         source_locator=EXCLUDED.source_locator, verification_state=EXCLUDED.verification_state, confidence=EXCLUDED.confidence, confirmed_at=EXCLUDED.confirmed_at,
+         supersedes=EXCLUDED.supersedes, sensitive=EXCLUDED.sensitive, version=EXCLUDED.version, updated_at=EXCLUDED.updated_at`,
+      [c.claimId, c.userId, c.revisionId, c.kind, this.cipher.encrypt(json(c.value), `career.claim:${c.userId}:${c.claimId}`), c.evidenceSnippet ? this.cipher.encrypt(c.evidenceSnippet, `career.claim.snippet:${c.userId}:${c.claimId}`) : null, c.sourceLocator ?? null, c.verificationState, c.confidence ?? null, c.confirmedAt ?? null, c.supersedes ?? null, c.sensitive, c.version, c.createdAt, c.updatedAt],
+    );
+  }
+
+  private opportunityOf(r: Row): OpportunityRecord {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    const snapshot = JSON.parse(this.cipher.decrypt(r.snapshot as string, `career.opp:${userId}:${id}`)) as OpportunitySnapshot;
+    return present<OpportunityRecord>({
+      id,
+      userId,
+      campaignId: r.campaign_id as string,
+      jobId: (r.job_id as string | null) ?? null,
+      sourceType: r.source_type as OpportunityRecord['sourceType'],
+      sourceRef: r.source_ref as string | null,
+      canonicalKey: r.canonical_key as string,
+      title: r.title as string,
+      employer: r.employer as string,
+      location: r.location as string | null,
+      agency: r.agency as string | null,
+      snapshot,
+      postedAt: r.posted_at ? iso(r.posted_at) : undefined,
+      closingAt: r.closing_at ? iso(r.closing_at) : undefined,
+      firstSeenAt: iso(r.first_seen_at),
+      lastVerifiedAt: r.last_verified_at ? iso(r.last_verified_at) : undefined,
+      freshness: r.freshness as OpportunityRecord['freshness'],
+      status: r.status as OpportunityRecord['status'],
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listOpportunities(userId: string): Promise<OpportunityRecord[]> {
+    const { rows } = await this.db.query('SELECT * FROM opportunity_records WHERE user_id = $1 ORDER BY created_at DESC', [userId]);
+    return rows.map((r) => this.opportunityOf(r));
+  }
+  async getOpportunity(userId: string, id: string): Promise<OpportunityRecord | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM opportunity_records WHERE user_id = $1 AND id = $2', [userId, id]);
+    return rows[0] ? this.opportunityOf(rows[0]) : undefined;
+  }
+  async findOpportunityByCanonicalKey(userId: string, campaignId: string, canonicalKey: string): Promise<OpportunityRecord | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM opportunity_records WHERE user_id = $1 AND campaign_id = $2 AND canonical_key = $3 LIMIT 1', [userId, campaignId, canonicalKey]);
+    return rows[0] ? this.opportunityOf(rows[0]) : undefined;
+  }
+  async saveOpportunity(o: OpportunityRecord): Promise<void> {
+    await this.db.query(
+      `INSERT INTO opportunity_records (id, user_id, campaign_id, job_id, source_type, source_ref, canonical_key, title, employer, location, agency, snapshot, posted_at, closing_at, first_seen_at, last_verified_at, freshness, status, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+       ON CONFLICT (id) DO UPDATE SET job_id=EXCLUDED.job_id, source_ref=EXCLUDED.source_ref, canonical_key=EXCLUDED.canonical_key, title=EXCLUDED.title, employer=EXCLUDED.employer,
+         location=EXCLUDED.location, agency=EXCLUDED.agency, snapshot=EXCLUDED.snapshot, posted_at=EXCLUDED.posted_at, closing_at=EXCLUDED.closing_at, last_verified_at=EXCLUDED.last_verified_at,
+         freshness=EXCLUDED.freshness, status=EXCLUDED.status, updated_at=EXCLUDED.updated_at`,
+      [o.id, o.userId, o.campaignId, o.jobId, o.sourceType, o.sourceRef ?? null, o.canonicalKey, o.title, o.employer, o.location ?? null, o.agency ?? null, this.cipher.encrypt(json(o.snapshot), `career.opp:${o.userId}:${o.id}`), o.postedAt ?? null, o.closingAt ?? null, o.firstSeenAt, o.lastVerifiedAt ?? null, o.freshness, o.status, o.createdAt, o.updatedAt],
+    );
+  }
+
+  private linkOf(r: Row): ApplicationLink {
+    return {
+      id: r.id as string,
+      userId: r.user_id as string,
+      opportunityId: r.opportunity_id as string,
+      applicationId: (r.application_id as string | null) ?? null,
+      externalRef: (r.external_ref as string | null) ?? null,
+      openingReason: r.opening_reason as string,
+      routeType: r.route_type as ApplicationLink['routeType'],
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    };
+  }
+  async listApplicationLinks(userId: string): Promise<ApplicationLink[]> {
+    const { rows } = await this.db.query('SELECT * FROM campaign_application_links WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.linkOf(r));
+  }
+  async getApplicationLink(userId: string, id: string): Promise<ApplicationLink | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM campaign_application_links WHERE user_id = $1 AND id = $2', [userId, id]);
+    return rows[0] ? this.linkOf(rows[0]) : undefined;
+  }
+  async findApplicationLinkByApplication(userId: string, applicationId: string): Promise<ApplicationLink | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM campaign_application_links WHERE user_id = $1 AND application_id = $2 LIMIT 1', [userId, applicationId]);
+    return rows[0] ? this.linkOf(rows[0]) : undefined;
+  }
+  async findApplicationLinkByOpportunity(userId: string, opportunityId: string): Promise<ApplicationLink | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM campaign_application_links WHERE user_id = $1 AND opportunity_id = $2 LIMIT 1', [userId, opportunityId]);
+    return rows[0] ? this.linkOf(rows[0]) : undefined;
+  }
+  async saveApplicationLink(l: ApplicationLink): Promise<void> {
+    await this.db.query(
+      `INSERT INTO campaign_application_links (id, user_id, opportunity_id, application_id, external_ref, opening_reason, route_type, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (id) DO UPDATE SET application_id=EXCLUDED.application_id, external_ref=EXCLUDED.external_ref, opening_reason=EXCLUDED.opening_reason, route_type=EXCLUDED.route_type, updated_at=EXCLUDED.updated_at`,
+      [l.id, l.userId, l.opportunityId, l.applicationId, l.externalRef, l.openingReason, l.routeType, l.createdAt, l.updatedAt],
+    );
+  }
+
+  private milestoneOf(r: Row): CampaignMilestone {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<CampaignMilestone>({
+      id,
+      userId,
+      applicationLinkId: r.application_link_id as string,
+      eventType: r.event_type as CampaignMilestone['eventType'],
+      occurredAt: iso(r.occurred_at),
+      sourceType: r.source_type as CampaignMilestone['sourceType'],
+      sourceEventId: r.source_event_id as string | null,
+      note: r.note ? this.cipher.decrypt(r.note as string, `career.milestone:${userId}:${id}`) : undefined,
+      supersedesId: r.supersedes_id as string | null,
+      createdAt: iso(r.created_at),
+    });
+  }
+  async listMilestones(userId: string, applicationLinkId?: string): Promise<CampaignMilestone[]> {
+    const { rows } = applicationLinkId === undefined
+      ? await this.db.query('SELECT * FROM campaign_milestones WHERE user_id = $1 ORDER BY occurred_at ASC', [userId])
+      : await this.db.query('SELECT * FROM campaign_milestones WHERE user_id = $1 AND application_link_id = $2 ORDER BY occurred_at ASC', [userId, applicationLinkId]);
+    return rows.map((r) => this.milestoneOf(r));
+  }
+  async findMilestoneBySourceEvent(userId: string, sourceEventId: string): Promise<CampaignMilestone | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM campaign_milestones WHERE user_id = $1 AND source_event_id = $2 LIMIT 1', [userId, sourceEventId]);
+    return rows[0] ? this.milestoneOf(rows[0]) : undefined;
+  }
+  async saveMilestone(m: CampaignMilestone): Promise<void> {
+    await this.db.query(
+      `INSERT INTO campaign_milestones (id, user_id, application_link_id, event_type, occurred_at, source_type, source_event_id, note, supersedes_id, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (id) DO UPDATE SET event_type=EXCLUDED.event_type, occurred_at=EXCLUDED.occurred_at, note=EXCLUDED.note, supersedes_id=EXCLUDED.supersedes_id`,
+      [m.id, m.userId, m.applicationLinkId, m.eventType, m.occurredAt, m.sourceType, m.sourceEventId ?? null, m.note ? this.cipher.encrypt(m.note, `career.milestone:${m.userId}:${m.id}`) : null, m.supersedesId ?? null, m.createdAt],
+    );
+  }
+
+  // ----- JH-11 relationship CRM -----
+  private contactOf(r: Row): CareerContact {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<CareerContact>({
+      id,
+      userId,
+      name: this.cipher.decrypt(r.name_enc as string, `career.contact:${userId}:${id}`),
+      role: r.role as string | null,
+      organisation: r.organisation as string | null,
+      email: r.email_enc ? this.cipher.decrypt(r.email_enc as string, `career.contact.email:${userId}:${id}`) : undefined,
+      link: r.link_enc ? this.cipher.decrypt(r.link_enc as string, `career.contact.link:${userId}:${id}`) : undefined,
+      source: r.source as string | null,
+      relationshipType: r.relationship_type as CareerContact['relationshipType'],
+      confidence: r.confidence as CareerContact['confidence'],
+      preferredChannel: r.preferred_channel as string | null,
+      lastInteractionAt: r.last_interaction_at ? iso(r.last_interaction_at) : undefined,
+      nextActionAt: r.next_action_at ? iso(r.next_action_at) : undefined,
+      replyState: r.reply_state as CareerContact['replyState'],
+      opportunityIds: (r.opportunity_ids as string[] | null) ?? [],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.contact.notes:${userId}:${id}`) : undefined,
+      followUpCount: Number(r.follow_up_count),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listContacts(userId: string): Promise<CareerContact[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_contacts WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.contactOf(r));
+  }
+  async getContact(userId: string, id: string): Promise<CareerContact | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_contacts WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.contactOf(rows[0]) : undefined;
+  }
+  async saveContact(c: CareerContact): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_contacts (id, user_id, name_enc, role, organisation, email_enc, link_enc, source, relationship_type, confidence, preferred_channel, last_interaction_at, next_action_at, reply_state, opportunity_ids, notes_enc, follow_up_count, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+       ON CONFLICT (id) DO UPDATE SET name_enc=EXCLUDED.name_enc, role=EXCLUDED.role, organisation=EXCLUDED.organisation, email_enc=EXCLUDED.email_enc, link_enc=EXCLUDED.link_enc, source=EXCLUDED.source, relationship_type=EXCLUDED.relationship_type, confidence=EXCLUDED.confidence, preferred_channel=EXCLUDED.preferred_channel, last_interaction_at=EXCLUDED.last_interaction_at, next_action_at=EXCLUDED.next_action_at, reply_state=EXCLUDED.reply_state, opportunity_ids=EXCLUDED.opportunity_ids, notes_enc=EXCLUDED.notes_enc, follow_up_count=EXCLUDED.follow_up_count, updated_at=EXCLUDED.updated_at`,
+      [
+        c.id, c.userId, this.cipher.encrypt(c.name, `career.contact:${c.userId}:${c.id}`), c.role ?? null, c.organisation ?? null,
+        c.email ? this.cipher.encrypt(c.email, `career.contact.email:${c.userId}:${c.id}`) : null,
+        c.link ? this.cipher.encrypt(c.link, `career.contact.link:${c.userId}:${c.id}`) : null,
+        c.source ?? null, c.relationshipType, c.confidence, c.preferredChannel ?? null, c.lastInteractionAt ?? null, c.nextActionAt ?? null,
+        c.replyState, JSON.stringify(c.opportunityIds), c.notes ? this.cipher.encrypt(c.notes, `career.contact.notes:${c.userId}:${c.id}`) : null,
+        c.followUpCount, c.createdAt, c.updatedAt,
+      ],
+    );
+  }
+  async deleteContact(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM career_contacts WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+
+  // ----- JH-12 follow-up tasks -----
+  private taskOf(r: Row): CampaignTask {
+    return present<CampaignTask>({
+      id: r.id as string,
+      userId: r.user_id as string,
+      opportunityId: r.opportunity_id as string | null,
+      applicationLinkId: r.application_link_id as string | null,
+      contactId: r.contact_id as string | null,
+      type: r.type as CampaignTask['type'],
+      dueAt: iso(r.due_at),
+      timezone: r.timezone as string,
+      sequenceIndex: Number(r.sequence_index),
+      status: r.status as CampaignTask['status'],
+      reason: r.reason as string,
+      dedupeKey: r.dedupe_key as string | null,
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listTasks(userId: string): Promise<CampaignTask[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 ORDER BY due_at ASC', [userId]);
+    return rows.map((r) => this.taskOf(r));
+  }
+  async getTask(userId: string, id: string): Promise<CampaignTask | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.taskOf(rows[0]) : undefined;
+  }
+  async findTaskByDedupeKey(userId: string, key: string): Promise<CampaignTask | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_tasks WHERE user_id = $1 AND dedupe_key = $2 LIMIT 1', [userId, key]);
+    return rows[0] ? this.taskOf(rows[0]) : undefined;
+  }
+  async saveTask(t: CampaignTask): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_tasks (id, user_id, opportunity_id, application_link_id, contact_id, type, due_at, timezone, sequence_index, status, reason, dedupe_key, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       ON CONFLICT (id) DO UPDATE SET type=EXCLUDED.type, due_at=EXCLUDED.due_at, timezone=EXCLUDED.timezone, sequence_index=EXCLUDED.sequence_index, status=EXCLUDED.status, reason=EXCLUDED.reason, dedupe_key=EXCLUDED.dedupe_key, updated_at=EXCLUDED.updated_at`,
+      [t.id, t.userId, t.opportunityId ?? null, t.applicationLinkId ?? null, t.contactId ?? null, t.type, t.dueAt, t.timezone, t.sequenceIndex, t.status, t.reason, t.dedupeKey ?? null, t.createdAt, t.updatedAt],
+    );
+  }
+
+  // ----- JH-15 offers -----
+  private offerOf(r: Row): CareerOffer {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<CareerOffer>({
+      id,
+      userId,
+      applicationLinkId: r.application_link_id as string | null,
+      employer: this.cipher.decrypt(r.employer_enc as string, `career.offer.employer:${userId}:${id}`),
+      role: this.cipher.decrypt(r.role_enc as string, `career.offer.role:${userId}:${id}`),
+      amount: r.amount === null ? undefined : Number(r.amount),
+      currency: r.currency as string | null,
+      period: r.period as CareerOffer['period'],
+      billableDaysPerYear: r.billable_days_per_year === null ? undefined : Number(r.billable_days_per_year),
+      hoursPerDay: r.hours_per_day === null ? undefined : Number(r.hours_per_day),
+      employmentType: r.employment_type as string | null,
+      startDate: r.start_date ? iso(r.start_date) : undefined,
+      expiresAt: r.expires_at ? iso(r.expires_at) : undefined,
+      status: r.status as CareerOffer['status'],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.offer.notes:${userId}:${id}`) : undefined,
+      valuesStated: Boolean(r.values_stated),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listOffers(userId: string): Promise<CareerOffer[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_offers WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.offerOf(r));
+  }
+  async getOffer(userId: string, id: string): Promise<CareerOffer | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_offers WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.offerOf(rows[0]) : undefined;
+  }
+  async saveOffer(o: CareerOffer): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_offers (id, user_id, application_link_id, employer_enc, role_enc, amount, currency, period, billable_days_per_year, hours_per_day, employment_type, start_date, expires_at, status, notes_enc, values_stated, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ON CONFLICT (id) DO UPDATE SET application_link_id=EXCLUDED.application_link_id, employer_enc=EXCLUDED.employer_enc, role_enc=EXCLUDED.role_enc, amount=EXCLUDED.amount, currency=EXCLUDED.currency, period=EXCLUDED.period, billable_days_per_year=EXCLUDED.billable_days_per_year, hours_per_day=EXCLUDED.hours_per_day, employment_type=EXCLUDED.employment_type, start_date=EXCLUDED.start_date, expires_at=EXCLUDED.expires_at, status=EXCLUDED.status, notes_enc=EXCLUDED.notes_enc, values_stated=EXCLUDED.values_stated, updated_at=EXCLUDED.updated_at`,
+      [
+        o.id, o.userId, o.applicationLinkId ?? null, this.cipher.encrypt(o.employer, `career.offer.employer:${o.userId}:${o.id}`), this.cipher.encrypt(o.role, `career.offer.role:${o.userId}:${o.id}`),
+        o.amount ?? null, o.currency ?? null, o.period ?? null, o.billableDaysPerYear ?? null, o.hoursPerDay ?? null, o.employmentType ?? null, o.startDate ?? null, o.expiresAt ?? null,
+        o.status, o.notes ? this.cipher.encrypt(o.notes, `career.offer.notes:${o.userId}:${o.id}`) : null, o.valuesStated, o.createdAt, o.updatedAt,
+      ],
+    );
+  }
+  async deleteOffer(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM career_offers WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+
+  // ----- JH-08 employer watchlist -----
+  private watchOf(r: Row): EmployerWatch {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<EmployerWatch>({
+      id,
+      userId,
+      campaignId: r.campaign_id as string,
+      employer: this.cipher.decrypt(r.employer_enc as string, `career.watch.employer:${userId}:${id}`),
+      officialUrl: r.official_url as string | null,
+      status: r.status as EmployerWatch['status'],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.watch.notes:${userId}:${id}`) : undefined,
+      lastCheckedAt: r.last_checked_at ? iso(r.last_checked_at) : undefined,
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listWatches(userId: string): Promise<EmployerWatch[]> {
+    const { rows } = await this.db.query('SELECT * FROM employer_watchlist WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.watchOf(r));
+  }
+  async getWatch(userId: string, id: string): Promise<EmployerWatch | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM employer_watchlist WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.watchOf(rows[0]) : undefined;
+  }
+  async saveWatch(w: EmployerWatch): Promise<void> {
+    await this.db.query(
+      `INSERT INTO employer_watchlist (id, user_id, campaign_id, employer_enc, official_url, status, notes_enc, last_checked_at, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (id) DO UPDATE SET employer_enc=EXCLUDED.employer_enc, official_url=EXCLUDED.official_url, status=EXCLUDED.status, notes_enc=EXCLUDED.notes_enc, last_checked_at=EXCLUDED.last_checked_at, updated_at=EXCLUDED.updated_at`,
+      [w.id, w.userId, w.campaignId, this.cipher.encrypt(w.employer, `career.watch.employer:${w.userId}:${w.id}`), w.officialUrl ?? null, w.status, w.notes ? this.cipher.encrypt(w.notes, `career.watch.notes:${w.userId}:${w.id}`) : null, w.lastCheckedAt ?? null, w.createdAt, w.updatedAt],
+    );
+  }
+  async deleteWatch(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM employer_watchlist WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+  private signalOf(r: Row): EmployerSignal {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<EmployerSignal>({
+      id,
+      userId,
+      watchId: r.watch_id as string,
+      summary: this.cipher.decrypt(r.summary_enc as string, `career.signal:${userId}:${id}`),
+      sourceRef: r.source_ref as string | null,
+      observedAt: iso(r.observed_at),
+      confidence: r.confidence as EmployerSignal['confidence'],
+      createdAt: iso(r.created_at),
+    });
+  }
+  async listSignals(userId: string, watchId: string): Promise<EmployerSignal[]> {
+    const { rows } = await this.db.query('SELECT * FROM employer_signals WHERE user_id = $1 AND watch_id = $2 ORDER BY observed_at ASC', [userId, watchId]);
+    return rows.map((r) => this.signalOf(r));
+  }
+  async saveSignal(s: EmployerSignal): Promise<void> {
+    await this.db.query(
+      `INSERT INTO employer_signals (id, user_id, watch_id, summary_enc, source_ref, observed_at, confidence, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET summary_enc=EXCLUDED.summary_enc, source_ref=EXCLUDED.source_ref, observed_at=EXCLUDED.observed_at, confidence=EXCLUDED.confidence`,
+      [s.id, s.userId, s.watchId, this.cipher.encrypt(s.summary, `career.signal:${s.userId}:${s.id}`), s.sourceRef ?? null, s.observedAt, s.confidence, s.createdAt],
+    );
+  }
+
+  async deleteCareerDataForUser(userId: string): Promise<void> {
+    // Child-to-parent order; the users FK also cascades, but explicit deletion keeps parity with InMemory.
+    await this.db.query('DELETE FROM employer_signals WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM employer_watchlist WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_offers WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_tasks WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_contacts WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM campaign_milestones WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM campaign_application_links WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM opportunity_records WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM evidence_claims WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_cv_revisions WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_campaigns WHERE user_id = $1', [userId]);
   }
 
   // ----- platform administrators (separate realm; the MFA secret is encrypted at rest) --

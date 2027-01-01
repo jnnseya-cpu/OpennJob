@@ -30,6 +30,8 @@ import { SafeExceptionFilter } from './logging';
 import { OpennJobService } from './services';
 import { Notifier } from './notifications';
 import { NotificationsController } from './notifications.controller';
+import { CareerService } from './career.service';
+import { CareerController } from './career.controller';
 
 @Module({})
 export class AppModule {
@@ -42,7 +44,7 @@ export class AppModule {
     deps.notifier.start();
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, AdminController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, BillingController, NotificationsController],
+      controllers: [HealthController, AuthController, AdminController, AccountController, ProfileController, PassportController, JobsController, AgentController, EmployerController, ApplicationsController, ScreeningController, OperatorController, InterviewController, UsageController, BillingController, NotificationsController, CareerController],
       providers: [
         { provide: DEPS, useValue: deps },
         { provide: AUTH_RATE_LIMITER, useValue: new SharedRateLimiter(deps.repository, deps.config.authRateLimitMax, deps.config.authRateLimitWindowMs, () => deps.clock().getTime()) },
@@ -51,6 +53,7 @@ export class AppModule {
         Scheduler,
         AccountService,
         AdminService,
+        CareerService,
         AuthRateLimitGuard,
         { provide: APP_GUARD, useClass: AccessTokenGuard },
         { provide: APP_FILTER, useValue: new SafeExceptionFilter(deps.logger) },

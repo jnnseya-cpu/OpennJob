@@ -18,6 +18,7 @@ export default function AcceptableUsePage() {
         <li>Not to use OpennJob to deceive employers, send spam, or apply in bad faith.</li>
         <li>Not to attempt to bypass site security, rate limits, CAPTCHAs or other protections — OpennJob is designed never to do this, and neither should you.</li>
         <li>Not to upload malware, attempt to break or overload the service, or access data that is not yours.</li>
+        <li>That any contacts, messages or notes you add to the OpennJob campaign are people you may legitimately contact; not to use the drafting tools to send bulk or unsolicited outreach, and to stop contacting anyone who asks you to.</li>
         <li>To comply with the laws that apply to you and to the roles and countries you apply to.</li>
       </ul>
 

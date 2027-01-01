@@ -124,6 +124,12 @@ export interface OpennJobConfig {
   welcomeCreditMinor?: number;
   welcomeCreditMonths?: number;
   /**
+   * OpennJob campaign master feature flag (spec docs/OPENNJOB-CAMPAIGN-SPEC.md). Default off: every career
+   * route behaves as not found and no campaign scheduler work runs until the owner enables it.
+   * UI hiding alone is not security — the server checks this on every career request.
+   */
+  careerCampaignEnabled?: boolean;
+  /**
    * The first admin account is seeded from these at start-up, only when no admin exists yet
    * (OPENNJOB_ADMIN_EMAIL + OPENNJOB_ADMIN_PASSWORD). Admins are a separate identity realm from
    * users; the owner's own account stays an ordinary user. The seeded admin must enrol MFA at
@@ -299,6 +305,7 @@ export function loadConfig(env: Env): OpennJobConfig {
   const retention = (env.OPENNJOB_RETENTION_DAYS ?? '').trim();
   if (/^\d{1,5}$/.test(retention) && Number(retention) >= 30) config.retentionDays = Number(retention);
   if (flag(env.OPENNJOB_SCHEDULER)) config.scheduler = true;
+  if (flag(env.OPENNJOB_CAREER_CAMPAIGN_ENABLED)) config.careerCampaignEnabled = true;
   const operatorKey = (env.OPENNJOB_OPERATOR_KEY ?? '').trim();
   if (operatorKey) config.operatorKey = operatorKey;
   if (isProduction(env)) config.production = true;

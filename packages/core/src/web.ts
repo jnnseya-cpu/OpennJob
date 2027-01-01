@@ -28,3 +28,5 @@ export type { MatchResult, CriterionHit, ExtractedCriteria } from './matching';
 // CreditEntry type lets the client render the ledger the API returns.
 export { formatMinor, balanceOf } from './billing';
 export type { CreditEntry, CreditEntryKind, RateCard } from './billing';
+// OpennJob campaign (JH-16): client-side CSV snapshot with spreadsheet formula-injection escaping.
+export { escapeCsvCell, rowsToCsv } from './career-export';

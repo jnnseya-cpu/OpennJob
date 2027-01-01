@@ -45,6 +45,16 @@ export default function HowItWorksPage() {
         interview rate and interview practice drawn from what you actually sent.
       </p>
 
+      <h3>Run a whole campaign (optional)</h3>
+      <p>
+        Beyond single applications, the <b>OpennJob campaign</b> turns your job hunt into one run you can manage. It gives you a
+        daily plan of the five actions that matter most, an evidence vault with your CV traced claim by claim, an advisory
+        priority score for where to spend effort, a studio that shows which requirements your CV evidences, a private contacts
+        workspace that <i>drafts</i> outreach for you to send yourself, an interview preparation room, an offer comparison, and a
+        weekly performance view. It is all built from your own data — nothing invented, nothing sent without you — and you can
+        export or delete all of it at any time.
+      </p>
+
       <h3>The three modes</h3>
       <ul>
         <li><b>Review:</b> you see and confirm every field before anything is filled.</li>

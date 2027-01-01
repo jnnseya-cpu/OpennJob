@@ -21,6 +21,7 @@ export default function PrivacyPage() {
         <li><b>Account:</b> e-mail address, password (stored only as a secure hash), verification and session tokens.</li>
         <li><b>Profile:</b> your CV text, contact details, preferences, credential “passport” (e.g. registration numbers, tickets, referees) and the screening and declaration answers you choose to save.</li>
         <li><b>Applications:</b> the jobs matched, the tailored CVs and statements prepared, and the receipts of what was sent.</li>
+        <li><b>Campaign (optional):</b> if you use the OpennJob campaign, the evidence claims, opportunities, follow-up tasks, the contacts you add yourself, draft messages, interview notes, offers you record and the employers you choose to watch. You enter all of it; we never import your address book or scrape it from anywhere. Sensitive free text (names, e-mails, links, notes) is encrypted at rest, and you can export or delete all of it.</li>
         <li><b>Technical:</b> minimal logs needed to run and secure the service. We keep personal data out of logs.</li>
       </ul>
 
