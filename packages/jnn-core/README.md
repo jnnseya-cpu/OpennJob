@@ -39,6 +39,11 @@ decisions (a real domain, an identity provider, comms/AI providers, legal sign-o
   from an explicit `HUMAN_INTERVIEW_APPROVED`, an adverse outcome (non-progression, employer block)
   needs a recorded human decision so there is no automated rejection or silent waitlist expiry, and
   a candidate may withdraw or a posting close from any live stage with neutral handling.
+- **An advisory prohibited-criteria screen** (`fairness.ts`) — `flagProhibitedCriteria` flags
+  criterion wording that looks like an unlawful factor (age, nationality/race, gender, religion,
+  appearance, disability/health, family status, postcode or school prestige, salary history,
+  employment gap, personal-similarity "culture fit"). It is a lexical aid to human compliance
+  review, not a compliance decision: it over-flags on purpose, removes nothing, and rejects no one.
 
 ## What this package is not
 
@@ -60,6 +65,7 @@ src/
   blueprint.ts       locked four-section requisition blueprint + validation
   pipeline.ts        deterministic assessment builder + advisory recommendation
   lifecycle.ts       application stage machine (guards the safety rules)
+  fairness.ts        advisory prohibited-criteria screen (aids human review)
   index.ts           public surface
 test/
   fixtures/          the JNN developer pack's synthetic examples

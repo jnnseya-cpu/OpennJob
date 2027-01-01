@@ -34,3 +34,6 @@ export type { CriterionMark, AssessmentInputs } from './pipeline';
 
 export { APPLICATION_STAGES, NEUTRAL_EXITS, ADVERSE_OUTCOMES, allowedTransitions, canTransition, assertTransition, isTerminal, isAdverseOutcome } from './lifecycle';
 export type { ApplicationStage, TransitionContext } from './lifecycle';
+
+export { flagProhibitedCriteria, hasProhibitedFlags } from './fairness';
+export type { ProhibitedCategory, ProhibitedFlag, CriterionText } from './fairness';

@@ -207,7 +207,17 @@ The decision-free part of step 4 below is now built as an independent, framework
   field that would debit an applicant's credit.
 - The **optional VERYX workforce bridge** event envelope, **off by default** (`BRIDGE_ENABLED =
   false`), with closed `data` schemas so no raw personal data can travel in an event.
-- 28 vitest cases mirror the pack's positive fixtures and its negative cases.
+- The **requisition blueprint** (four evidence sections, weights summing to 100) and the
+  **deterministic assessment pipeline** (`buildAssessment`), which decides nothing about a person:
+  `review_required` is always true, unknown evidence is never scored zero, and the recommendation is
+  an advisory human-routing hint with a documented precedence.
+- The **application lifecycle state machine** (`lifecycle.ts`), which guards the safety rules: no
+  interview invitation without a human approval, no automated rejection or silent waitlist expiry,
+  neutral withdrawal/closure from any live stage.
+- An **advisory prohibited-criteria screen** (`fairness.ts`) that flags possible unlawful factors in
+  criterion wording for human compliance review (R06/R-T03) — a lexical aid, not a decision.
+- 53 vitest cases mirror the pack's positive fixtures and its negative cases and cover the domain
+  logic above.
 
 This is still **not implementation proof** (per §9): it is offline contract validation, not a live
 deployment. The remaining items below (real domain, identity provider, comms/AI providers, legal
