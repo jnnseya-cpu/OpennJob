@@ -116,6 +116,14 @@ export interface OpennJobConfig {
    */
   rateCard?: RateCard;
   /**
+   * Free-account welcome credit: `welcomeCreditMinor` of credit each calendar month for the first
+   * `welcomeCreditMonths` months after an account is created (the owner's offer: £1 a month for 3
+   * months, i.e. 100 and 3). Granted lazily and idempotently. 0 months or 0 amount = off. Only has
+   * effect when billing is on (a rate card is set); with AI free there is nothing to spend it on.
+   */
+  welcomeCreditMinor?: number;
+  welcomeCreditMonths?: number;
+  /**
    * The first admin account is seeded from these at start-up, only when no admin exists yet
    * (OPENNJOB_ADMIN_EMAIL + OPENNJOB_ADMIN_PASSWORD). Admins are a separate identity realm from
    * users; the owner's own account stays an ordinary user. The seeded admin must enrol MFA at
@@ -281,6 +289,9 @@ export function loadConfig(env: Env): OpennJobConfig {
       ...(acuPriceMinor > 0 ? { acuPriceMinor } : {}),
     };
   }
+  // Free-account welcome credit (the owner's offer: £1 a month for 3 months).
+  config.welcomeCreditMinor = int(env.OPENNJOB_WELCOME_CREDIT_MINOR, 0, 0, 1_000_000);
+  config.welcomeCreditMonths = int(env.OPENNJOB_WELCOME_CREDIT_MONTHS, 0, 0, 60);
   const operatorEmail = (env.OPENNJOB_OPERATOR_EMAIL ?? '').trim().toLowerCase();
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(operatorEmail)) config.operatorEmail = operatorEmail;
   const mailbox = (env.OPENNJOB_DEV_MAILBOX_DIR ?? '').trim();

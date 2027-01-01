@@ -117,6 +117,11 @@ services:
       OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN: ${OPENNJOB_LLM_INPUT_MINOR_PER_MTOKEN:-0}
       OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN: ${OPENNJOB_LLM_OUTPUT_MINOR_PER_MTOKEN:-0}
       OPENNJOB_BILLING_MARKUP: ${OPENNJOB_BILLING_MARKUP:-4}
+      # Free-account welcome credit: the owner's offer of £1 a month for the first 3 months
+      # (100 minor units = 100 ACU at the £1 = 100 ACU price). Granted automatically, once a month,
+      # per account. Set the amount to 0 to turn the offer off.
+      OPENNJOB_WELCOME_CREDIT_MINOR: ${OPENNJOB_WELCOME_CREDIT_MINOR:-100}
+      OPENNJOB_WELCOME_CREDIT_MONTHS: ${OPENNJOB_WELCOME_CREDIT_MONTHS:-3}
       # Stripe, for in-app credit top-ups. Both secrets plus OPENNJOB_APP_URL (set above) enable it;
       # otherwise credit is added by the operator. Webhook endpoint: POST /api/billing/stripe/webhook.
       # The processing fee is added on top of a top-up so the person bears it (they receive the amount

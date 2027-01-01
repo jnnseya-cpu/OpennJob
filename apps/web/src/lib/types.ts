@@ -179,6 +179,8 @@ export interface BillingView {
   currency: string | null;
   markup: number | null;
   acuPriceMinor: number | null;
+  /** Top-up options to offer: pay amount, bonus %, credit granted, and ACUs (when priced per ACU). */
+  topUpTiers: { payMinor: number; bonusPercent: number; creditMinor: number; acus: number | null }[];
   balanceMinor: number;
   entries: { id: string; kind: string; amountMinor: number; currency: string; reference: string; at: string }[];
 }

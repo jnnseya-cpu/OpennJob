@@ -119,6 +119,33 @@ describe('pay-as-you-go charging', () => {
   });
 });
 
+describe('free-account welcome credit (£1 a month for 3 months)', () => {
+  it('grants the first month on the account and is idempotent across views', async () => {
+    t = await createTestApp({
+      sources: [],
+      config: testConfig({ rateCard: RATE_CARD, welcomeCreditMinor: 100, welcomeCreditMonths: 3 }),
+    });
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
+
+    const first = (await t.api.get('/billing').expect(200)).body as { balanceMinor: number; entries: CreditEntry[] };
+    expect(first.balanceMinor).toBe(100);
+    const grants = first.entries.filter((e) => e.kind === 'grant');
+    expect(grants.map((g) => g.reference)).toEqual(['welcome-1']);
+
+    // Viewing again does not grant a second time (the clock has not advanced a month).
+    await t.api.get('/billing').expect(200);
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(100);
+    const ledger = (await t.deps.repository.listCreditEntries(USER_ID)) as CreditEntry[];
+    expect(ledger.filter((e) => e.kind === 'grant' && e.reference === 'welcome-1')).toHaveLength(1);
+  });
+
+  it('grants nothing when billing is off (no rate card) — there is nothing to spend it on', async () => {
+    t = await createTestApp({ sources: [], config: testConfig({ welcomeCreditMinor: 100, welcomeCreditMonths: 3 }) });
+    await t.api.get('/billing').expect(200);
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(0);
+  });
+});
+
 describe('gateway top-up webhook', () => {
   const settled = { credited: true as const, userId: USER_ID, reference: 'evt_settled_1', settledMinor: 5000, currency: 'GBP' };
 

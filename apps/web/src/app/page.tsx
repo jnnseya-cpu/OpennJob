@@ -26,7 +26,7 @@ function useReveal() {
   return root;
 }
 
-const PACKS = ['Construction and infrastructure', 'Data centres', 'Energy and grid', 'Rail and transport', 'Francophone Africa', 'Healthcare'];
+const PACKS = ['Any sector', 'Construction and infrastructure', 'Data centres', 'Energy and grid', 'Rail and transport', 'Francophone Africa', 'Healthcare'];
 
 export default function Landing() {
   const root = useReveal();
@@ -192,7 +192,11 @@ export default function Landing() {
         </section>
 
         <section className="lp-section">
-          <p className="lp-eyebrow lp-reveal">Where it works first</p>
+          <p className="lp-eyebrow lp-reveal">Any sector, any country</p>
+          <p className="lp-lede lp-reveal">
+            OpennJob works for any job, in any industry, anywhere in the world — it scores each role against what your CV can prove. These
+            fields get extra tailoring (credential passport and interview questions); every other sector uses the general flow.
+          </p>
           <div className="lp-packs lp-reveal">
             {PACKS.map((p) => (
               <span key={p}>{p}</span>

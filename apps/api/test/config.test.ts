@@ -31,10 +31,15 @@ describe('loadConfig', () => {
       llmDailyAcuTotal: 500,
       searchMaxQueriesPerUser: 6,
       searchMaxQueriesPerRefresh: 60,
+      welcomeCreditMinor: 0,
+      welcomeCreditMonths: 0,
     };
     expect(loadConfig({})).toEqual(defaults);
     expect(loadConfig({ OPENNJOB_JWT_SECRET: ' abc ', OPENNJOB_LLM_CRITERIA: 'true', OPENNJOB_LLM_CRITERIA_MAX_JOBS: '3' })).toEqual({ ...defaults, jwtSecret: 'abc', llmCriteria: true, llmCriteriaMaxJobs: 3 });
     expect(loadConfig({ OPENNJOB_LLM_CRITERIA: 'maybe', OPENNJOB_LLM_CRITERIA_MAX_JOBS: 'lots' })).toMatchObject({ llmCriteria: false, llmCriteriaMaxJobs: 25 });
+    // Free-account welcome credit (£1 a month for 3 months); out-of-range values fall back to 0.
+    expect(loadConfig({ OPENNJOB_WELCOME_CREDIT_MINOR: '100', OPENNJOB_WELCOME_CREDIT_MONTHS: '3' })).toMatchObject({ welcomeCreditMinor: 100, welcomeCreditMonths: 3 });
+    expect(loadConfig({ OPENNJOB_WELCOME_CREDIT_MINOR: 'lots', OPENNJOB_WELCOME_CREDIT_MONTHS: '-1' })).toMatchObject({ welcomeCreditMinor: 0, welcomeCreditMonths: 0 });
   });
 
   it('reads the owner limits (APP-6, APP-8, NFR-5) and ignores values out of range', () => {

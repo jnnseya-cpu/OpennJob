@@ -66,10 +66,10 @@ export default function AccountPage() {
       .catch(() => undefined);
   }, []);
 
-  async function topUp() {
+  async function topUp(amountMinor: number) {
     setTopUpMsg('');
     try {
-      const res = await api<{ available: boolean; message?: string; redirectUrl?: string }>('/billing/topup', { method: 'POST', body: { amountMinor: 1000 } });
+      const res = await api<{ available: boolean; message?: string; redirectUrl?: string }>('/billing/topup', { method: 'POST', body: { amountMinor } });
       if (res.available && res.redirectUrl) {
         setTopUpMsg('Redirecting you to pay…');
         window.location.assign(res.redirectUrl);
@@ -363,7 +363,18 @@ export default function AccountPage() {
             ) : (
               <p className="small">AI use is free at the moment: nothing is being charged. When pay-as-you-go pricing is switched on, your balance and charges show here.</p>
             )}
-            <button type="button" className="btn" onClick={topUp}>Top up</button>
+            {billing.topUpTiers.length ? (
+              <div className="topups">
+                {billing.topUpTiers.map((t) => (
+                  <button key={t.payMinor} type="button" className="btn" onClick={() => topUp(t.payMinor)}>
+                    {formatMinor(t.payMinor, billing.currency ?? 'GBP')}
+                    {t.acus !== null ? <span className="small"> · {t.acus.toLocaleString('en-GB')} ACU{t.bonusPercent > 0 ? ` (+${t.bonusPercent}%)` : ''}</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button type="button" className="btn" onClick={() => topUp(1000)}>Top up</button>
+            )}
             {topUpMsg ? <p className="small note" role="status">{topUpMsg}</p> : null}
             {billing.entries.length ? (
               <table className="ledger small" data-testid="credit-ledger">
