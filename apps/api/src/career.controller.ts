@@ -24,7 +24,7 @@ import type {
 } from './career.schemas';
 
 /**
- * Job Hunter OS career routes (Phase 1). Every handler is protected by the global AccessTokenGuard
+ * OpennJob campaign career routes (Phase 1). Every handler is protected by the global AccessTokenGuard
  * and reads the subject with @CurrentUser() — no route accepts a userId from a body, query or path.
  * When the feature flag is off, the service throws NotFoundException, so these routes behave as if
  * they do not exist. Each route is covered by apps/api/test/isolation.test.ts.
@@ -96,6 +96,11 @@ export class CareerController {
   @Get('opportunities/:id/duplicates')
   duplicates(@CurrentUser() userId: string, @Param('id') id: string) {
     return this.service.duplicatesOf(userId, id);
+  }
+
+  @Get('opportunities/:id/qualify')
+  qualify(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.qualify(userId, id);
   }
 
   @Post('opportunities/:id/pursue')

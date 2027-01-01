@@ -680,7 +680,7 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
       });
     });
 
-    describe('career campaign (Job Hunter OS)', () => {
+    describe('career campaign (OpennJob campaign)', () => {
       const campaign = (id: string, userId: string, over: Partial<Campaign> = {}): Campaign => ({
         id,
         userId,

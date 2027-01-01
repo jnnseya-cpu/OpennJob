@@ -35,3 +35,4 @@ export * from './billing';
 export * from './llm-openai';
 export * from './career-types';
 export * from './career';
+export * from './career-scoring';

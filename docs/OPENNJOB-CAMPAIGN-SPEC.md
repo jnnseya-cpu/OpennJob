@@ -4,24 +4,24 @@
 
 > **BUILD DIRECTIVE — READ THIS FIRST**
 >
-> Implement the Job Hunter OS as an additive enhancement to the existing `jnnseya-cpu/OpennJob` repository. Do not create a new product, website, login, database, separate backend, redesign, replacement application, or parallel system. Do not remove, rewrite, disable, downgrade or silently change any existing feature, business rule, route, account record, application state, safety gate, data, industry pack, source adapter, notification, extension capability, commercial pricing, or automated test. Reuse the current OpenNJob architecture and verified infrastructure. Work within the OpenNJob application boundary only; other application workspaces, their data and business processes are outside this instruction. A new feature flag must default off until its acceptance and release gates are passed.
+> Implement the OpennJob campaign as an additive enhancement to the existing `jnnseya-cpu/OpennJob` repository. Do not create a new product, website, login, database, separate backend, redesign, replacement application, or parallel system. Do not remove, rewrite, disable, downgrade or silently change any existing feature, business rule, route, account record, application state, safety gate, data, industry pack, source adapter, notification, extension capability, commercial pricing, or automated test. Reuse the current OpenNJob architecture and verified infrastructure. Work within the OpenNJob application boundary only; other application workspaces, their data and business processes are outside this instruction. A new feature flag must default off until its acceptance and release gates are passed.
 >
 > The intended outcome is a proactive, measurable career campaign that helps jobseekers convert suitable vacancies into genuine applications, recruiter conversations, interviews and offers—not simply a larger volume of applications. No feature may guarantee a job, misrepresent a candidate or bypass an employer's application controls.
 
 ## 0. Exactly how to use this specification in Claude Code
 
-Open your existing OpenNJob repository in Claude Code. Save this file at `docs/JOB-HUNTER-OS.md` (or the repository's equivalent documentation location). Give Claude Code this instruction:
+Open your existing OpenNJob repository in Claude Code. Save this file at `docs/OPENNJOB-CAMPAIGN-SPEC.md` (or the repository's equivalent documentation location). Give Claude Code this instruction:
 
 ```text
 Read CLAUDE.md, README.md, GO-LIVE.md, docs/traceability.md, docs/sources.md,
-and docs/JOB-HUNTER-OS.md in full. This specification applies to the existing
+and docs/OPENNJOB-CAMPAIGN-SPEC.md in full. This specification applies to the existing
 OpenNJob candidate-side application only. Implement it additively, preserving
 every existing feature, test, data format, monitored workflow and safety rule.
 
 First complete Phase 0: inspect the actual checked-out branch, record its commit,
 map existing routes/services/models/repositories/UI/scheduler/extension/billing
 and tests against the requirement IDs, and run the baseline checks. Produce
-docs/JOB-HUNTER-OS-GAP-ANALYSIS.md with real file paths, reused functions,
+docs/OPENNJOB-CAMPAIGN-GAP-ANALYSIS.md with real file paths, reused functions,
 identified gaps, non-regression tests and a proposed migration sequence. Where
 this specification conflicts with CLAUDE.md or an existing safety rule, do not
 weaken it: implement a compatible alternative or stop and explain the conflict.
@@ -31,7 +31,7 @@ workspaces, services and deployment, behind a default-off feature flag. Build
 real persisted functionality, not placeholder screens. Treat the examples and
 contracts as logical, adapt names to the repository's conventions, and add
 tests for both repository implementations. Record each change and verification
-in docs/JOB-HUNTER-OS-TRACEABILITY.md. Do not purchase or add new paid vendors,
+in docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md. Do not purchase or add new paid vendors,
 deploy, push, change production settings or migrate a production database.
 When implementation is complete, return the diff summary, migrations, test
 matrix, unresolved limitations, real deployment blockers and owner sign-off list.
@@ -45,7 +45,7 @@ A developer may implement each phase in a separate branch/commit. Do not let the
 
 A read-only inspection of the default branch on 1 January 2027 found the following implementation surfaces. The repository changes over time: **Claude Code must inspect the current checkout and verify all paths and signatures before editing**. This is a source inspection, not proof that any deployed instance is live or safe for real customers.
 
-| Area | Observed implementation | Additive Job Hunter OS action |
+| Area | Observed implementation | Additive OpennJob campaign action |
 |---|---|---|
 | Repository | `package.json`: Node >=20, npm workspaces, TypeScript; build/typecheck, Vitest, Playwright and PostgreSQL integration scripts | Use same workspace/build system; no package/framework migration |
 | Domain core | `packages/core/src/types.ts`, `matching.ts`, `preferences.ts`, `search.ts`, `packs.ts`, `passport.ts`, `tailoring.ts`, `statement.ts`, `interview.ts`, `interview-docs.ts`, `screening.ts` | Extend typed domain with campaign, evidence, priority and conversion logic; keep original matching and tailored application paths |
@@ -106,7 +106,7 @@ The module works for a jobseeker in any supported industry and geography. Reuse 
 ## 2.1 User onboarding: the five-minute first session
 
 Candidate signed in through existing OpenNJob account:
-1. Select **Start Job Hunter OS** from existing AppShell; if profile exists, prefill from it and passport without duplication. If none, route to existing profile setup.
+1. Select **Start OpennJob campaign** from existing AppShell; if profile exists, prefill from it and passport without duplication. If none, route to existing profile setup.
 2. Confirm master CV text extracted by the current PDF/DOCX/intake flow or paste structured experience.
 3. Review detected employment chronology, skills, projects, qualifications, dates and evidence status. Candidate corrects extraction. Never claim a credential is verified solely because it appears in a CV.
 4. Select primary job titles, employment types, sectors/packs, geography, remote/on-site/hybrid preference, compensation ranges + unit/currency, availability and flexibility. Reuse existing preferences fields as canonical. Optional campaign fields may be added without changing historical defaults.
@@ -844,8 +844,8 @@ A Claude Code implementation is complete only when:
 - Test evidence and actual changed files are returned, including skipped tests/broken integrations. Do not claim implementation or deployment if only documents exist.
 
 **Mandatory handover files**
-- `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md`: observed baseline, reused/new files, requirements crosswalk and risks.
-- `docs/JOB-HUNTER-OS-TRACEABILITY.md`: JH-01–17 and JH-T01–52 mapped to real implementation and tests.
+- `docs/OPENNJOB-CAMPAIGN-GAP-ANALYSIS.md`: observed baseline, reused/new files, requirements crosswalk and risks.
+- `docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md`: JH-01–17 and JH-T01–52 mapped to real implementation and tests.
 - migration(s) and rollback/compatibility plan; no destructive rollback instructions against live data.
 - updated README/GO-LIVE and source-check register as appropriate.
 - test summary, explicit candidate journey, manual fallback, configuration/feature flags, usage/cost policy, remaining operator sign-offs.

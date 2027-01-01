@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CAMPAIGN_GOALS, CAMPAIGN_STATUSES, EVIDENCE_CLAIM_KINDS, MILESTONE_TYPES, OPPORTUNITY_SOURCE_TYPES } from '@opennjob/core';
 
 /**
- * Strict request schemas for the Job Hunter OS career routes. `.strict()` everywhere: an unknown
+ * Strict request schemas for the OpennJob campaign career routes. `.strict()` everywhere: an unknown
  * key is a 400. Candidates may never set `independently_verified` on a claim (that is not
  * candidate self-confirmation — spec JH-02/JH-T11); the service also enforces it.
  */

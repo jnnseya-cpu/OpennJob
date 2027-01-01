@@ -1,5 +1,5 @@
 /**
- * Job Hunter OS — additive candidate-side career campaign types (spec: docs/JOB-HUNTER-OS.md).
+ * OpennJob campaign — additive candidate-side career campaign types (spec: docs/OPENNJOB-CAMPAIGN-SPEC.md).
  *
  * These are a private, per-user sidecar on top of the existing OpenNJob domain. They never
  * replace Profile, Job, Application, the match score or the safety policy. Every record is
@@ -277,4 +277,67 @@ export interface CampaignMilestone {
   note?: string;
   supersedesId?: string;
   createdAt: string;
+}
+
+// ----- JH-06 candidate opportunity qualification (two distinct scores) -----
+
+/** The seven campaign-priority components and their default weights (sum 100). Versioned. */
+export const PRIORITY_MODEL_VERSION = 'jh-priority-v1';
+export type PriorityComponentKey =
+  | 'match'
+  | 'target_track'
+  | 'technical_evidence'
+  | 'seniority'
+  | 'geography'
+  | 'compensation'
+  | 'freshness';
+export const PRIORITY_WEIGHTS: Record<PriorityComponentKey, number> = {
+  match: 40,
+  target_track: 15,
+  technical_evidence: 10,
+  seniority: 10,
+  geography: 10,
+  compensation: 10,
+  freshness: 5,
+};
+
+export type ComponentState = 'assessed' | 'unknown' | 'blocked';
+
+export interface QualificationComponent {
+  key: PriorityComponentKey;
+  weight: number;
+  state: ComponentState;
+  /** Fraction 0..1 of the component's weight earned; present only when assessed. */
+  value?: number;
+  evidenceClaimIds: string[];
+  sourceRefs: string[];
+  reason: string;
+}
+
+export type QualificationRecommendation =
+  | 'pursue'
+  | 'strategic_review'
+  | 'review'
+  | 'lower_priority'
+  | 'blocked_by_preference'
+  | 'needs_evidence';
+
+export interface QualificationBlocker {
+  code: string;
+  reason: string;
+  candidateAction?: string;
+}
+
+export interface OpportunityQualification {
+  opportunityId: string;
+  jobRevisionHash: string;
+  evidenceRevisionId: string;
+  modelVersion: string;
+  originalMatch: { score: number; eligible: boolean; unmetEssential: string[] };
+  /** null when no component could be assessed (coverage 0). */
+  priorityScore: number | null;
+  coverage: number;
+  components: QualificationComponent[];
+  blockers: QualificationBlocker[];
+  recommendation: QualificationRecommendation;
 }

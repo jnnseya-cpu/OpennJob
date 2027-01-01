@@ -1,5 +1,5 @@
 /**
- * Job Hunter OS — pure campaign logic (no framework, no I/O). Deterministic helpers for
+ * OpennJob campaign — pure campaign logic (no framework, no I/O). Deterministic helpers for
  * opportunity canonicalisation, duplicate detection and freshness (JH-04/05), kept here so both
  * repository implementations and the tests share one source of truth. Cryptographic content
  * hashing (CV revisions) is done in the API layer with node:crypto; this module stays

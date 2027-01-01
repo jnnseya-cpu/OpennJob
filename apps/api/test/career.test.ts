@@ -4,7 +4,7 @@ import { PROFILE, createTestApp, scriptedLlm, testConfig } from './helpers';
 import type { TestApp } from './helpers';
 
 /**
- * Job Hunter OS — career campaign routes (Phase 1). Fictional person, employer and advert only.
+ * OpennJob campaign — career campaign routes (Phase 1). Fictional person, employer and advert only.
  * Every route is under the default-off feature flag; these tests run with it on. The non-negotiable
  * rules still hold: no declaration is stored here, personal free text is encrypted at rest (proved
  * by the PostgreSQL contract/isolation suites), and everything is scoped to the signed-in user.
@@ -94,6 +94,19 @@ describe('career campaign foundation', () => {
     // A platform-only milestone cannot be self-reported.
     await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'receipt_confirmed' }).expect(400);
     expect((await t.api.get(`/career/application-links/${link.id}/timeline`).expect(200)).body.length).toBe(1);
+  });
+
+  it('qualifies an opportunity with an advisory priority score, separate from the match', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca', postedAt: new Date().toISOString() }).expect(201)).body.opportunity;
+    const q = (await t.api.get(`/career/opportunities/${opp.id}/qualify`).expect(200)).body;
+    expect(q.modelVersion).toBe('jh-priority-v1');
+    // A manual capture has no catalogue match, so the match component is honestly unknown.
+    expect(q.components.find((c: { key: string }) => c.key === 'match').state).toBe('unknown');
+    // Freshness is assessed deterministically from the stored freshness.
+    expect(q.components.find((c: { key: string }) => c.key === 'freshness').state).toBe('assessed');
+    expect(q.recommendation).toBeTruthy();
   });
 
   it('refuses unknown keys (strict schemas)', async () => {

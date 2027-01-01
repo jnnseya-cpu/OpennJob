@@ -291,7 +291,7 @@ export class AccountService {
       notifications: await repository.listNotifications(userId, 100_000),
       notificationDeliveries: await repository.listDeliveries(userId, 100_000),
       notificationPreferences: (await repository.getNotificationPreferences(userId)) ?? null,
-      // Job Hunter OS career-campaign data is added to the export only when the feature is enabled,
+      // OpennJob campaign career-campaign data is added to the export only when the feature is enabled,
       // so the existing export shape is unchanged for everyone else.
       ...(this.deps.config.careerCampaignEnabled
         ? {

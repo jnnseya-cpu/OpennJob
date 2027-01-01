@@ -102,7 +102,7 @@ export interface Repository {
   /** Removes a person's whole ledger (account deletion). */
   deleteCreditForUser(userId: string): Promise<void>;
 
-  // ----- Job Hunter OS career campaign (additive, all per user; spec docs/JOB-HUNTER-OS.md) -----
+  // ----- OpennJob campaign career campaign (additive, all per user; spec docs/OPENNJOB-CAMPAIGN-SPEC.md) -----
   // Every method is scoped by userId. `save*` inserts or replaces by id. Encrypted free text is
   // handled inside the Postgres implementation; InMemory stores the decrypted domain objects.
   getActiveCampaign(userId: string): Promise<Campaign | undefined>;
@@ -393,7 +393,7 @@ export class InMemoryRepository implements Repository {
     for (let i = this.creditEntries.length - 1; i >= 0; i -= 1) if (this.creditEntries[i]?.userId === userId) this.creditEntries.splice(i, 1);
   }
 
-  // ----- Job Hunter OS career campaign -----
+  // ----- OpennJob campaign career campaign -----
   async getActiveCampaign(userId: string) {
     return [...this.campaigns.values()].find((c) => c.userId === userId && c.status === 'active');
   }

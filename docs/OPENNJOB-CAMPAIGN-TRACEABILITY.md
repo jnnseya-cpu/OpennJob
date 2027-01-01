@@ -1,9 +1,9 @@
-# Job Hunter OS — traceability (JH-01–17, JH-T01–52)
+# OpennJob campaign — traceability (JH-01–17, JH-T01–52)
 
 Maps every requirement and acceptance test to real implementation and tests. Updated at
 the end of each phase. Status values: `done`, `in progress`, `pending`, `blocked`.
 
-See `docs/JOB-HUNTER-OS.md` (spec) and `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md` (Phase 0).
+See `docs/OPENNJOB-CAMPAIGN-SPEC.md` (spec) and `docs/OPENNJOB-CAMPAIGN-GAP-ANALYSIS.md` (Phase 0).
 
 ## Requirements (JH-01–17)
 
@@ -14,7 +14,7 @@ See `docs/JOB-HUNTER-OS.md` (spec) and `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md` (Pha
 | JH-03 Positioning/tracks | — | — | pending (Phase 2) |
 | JH-04 Opportunity radar/capture | `career.service.ts` (captureOpportunity), `career.ts` (canonicalOpportunityKey) | `career.test.ts`, `career.test.ts` (core) | done (Phase 1; manual + link capture; live radar is Phase 2) |
 | JH-05 Normalise/dedupe/freshness | `career.ts` (normaliseUrl/fingerprint/duplicateRelation/deriveFreshness) | `packages/core/test/career.test.ts` (18), `career.test.ts` dedupe | done (Phase 1) |
-| JH-06 Two scores | — | — | pending (Phase 2) |
+| JH-06 Two scores | `career-scoring.ts` (`qualifyOpportunity`, versioned weights), `career.service.ts` (`qualify`, reuses `matchJob`), route `GET /career/opportunities/:id/qualify` | `career-scoring.test.ts` (7), `career.test.ts` qualify, isolation | done (Phase 2; deterministic math + routing; LLM evidence-mapping of the target/technical/seniority/compensation components is a later refinement — those stay honestly 'unknown' now) |
 | JH-07 Vacancy intelligence | — | — | pending (Phase 2) |
 | JH-08 Employer watchlist | — | — | pending (Phase 4) |
 | JH-09 Application Studio | — | — | pending (Phase 2) |
@@ -50,9 +50,9 @@ See `docs/JOB-HUNTER-OS.md` (spec) and `docs/JOB-HUNTER-OS-GAP-ANALYSIS.md` (Pha
 | JH-T17 | SSRF/harmful URL blocked | pending |
 | JH-T18 | Cross-source duplicates | done (Phase 1: `canonicalOpportunityKey` + `duplicateRelation` same/possible/distinct; core + API dedupe tests) |
 | JH-T19 | Duplicate existing application | done (Phase 1: `pursue` refuses linking an application already linked; one link per opportunity) |
-| JH-T20 | Missing compensation unknown | pending |
-| JH-T21 | Priority-score calculation | pending |
-| JH-T22 | Fair matching | pending |
+| JH-T20 | Missing compensation unknown | done (Phase 2: compensation/target/technical/seniority stay `unknown` when not assessed — never fabricated; they lower coverage, not the score) |
+| JH-T21 | Priority-score calculation | done (Phase 2: `career-scoring.test.ts` asserts exact weighted values, coverage, routing bounds, clamping and null; existing match/threshold untouched) |
+| JH-T22 | Fair matching | done (Phase 2: no sensitive trait — name, nationality, age, sex, disability, religion, employment gaps — is a scoring input; components are fit/evidence/geography/compensation/freshness only; documented in `career-scoring.ts`) |
 | JH-T23 | Job revision stale | pending |
 | JH-T24 | Signal-only lead | done (Phase 1: a `manual_lead` capture is `signal_only`; `pursue` refuses it — "no vacancy to apply to") |
 | JH-T25 | Malicious advert/doc instructions | pending |

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { api, errorText } from '../../lib/api';
 
 /**
- * Job Hunter OS — the campaign command centre (Phase 1). A thin, honest view over the career routes:
+ * OpennJob campaign — the campaign command centre (Phase 1). A thin, honest view over the career routes:
  * it starts and shows a campaign, snapshots the CV as an evidence revision, and captures and lists
  * opportunities with their freshness. It never submits anything to an employer and never answers a
  * declaration; it reuses the same API client and session as the rest of the app. The whole page is
@@ -68,6 +68,9 @@ export default function CampaignPage() {
   // Evidence form
   const [cvText, setCvText] = useState('');
 
+  // Per-opportunity priority score (advisory), fetched on demand.
+  const [quals, setQuals] = useState<Record<string, { priorityScore: number | null; coverage: number; recommendation: string }>>({});
+
   // Capture form
   const [capTitle, setCapTitle] = useState('');
   const [capEmployer, setCapEmployer] = useState('');
@@ -121,6 +124,16 @@ export default function CampaignPage() {
       setCapRef('');
       setCapNote('');
     });
+
+  async function qualify(id: string) {
+    setErr('');
+    try {
+      const q = await api<{ priorityScore: number | null; coverage: number; recommendation: string }>(`/career/opportunities/${id}/qualify`);
+      setQuals((prev) => ({ ...prev, [id]: q }));
+    } catch (e) {
+      setErr(errorText(e));
+    }
+  }
 
   if (!state) return <main className="page"><p>{err ? err : 'Loading your campaign…'}</p></main>;
 
@@ -195,14 +208,24 @@ export default function CampaignPage() {
         )}
         {opps.length ? (
           <ul className="opplist">
-            {opps.map((o) => (
-              <li key={o.id}>
-                <strong>{o.title}</strong> — {o.employer}
-                {o.location ? ` · ${o.location}` : ''}
-                <span className="tag">{FRESHNESS_LABEL[o.freshness] ?? o.freshness}</span>
-                <span className="tag">{o.status}</span>
-              </li>
-            ))}
+            {opps.map((o) => {
+              const q = quals[o.id];
+              return (
+                <li key={o.id}>
+                  <strong>{o.title}</strong> — {o.employer}
+                  {o.location ? ` · ${o.location}` : ''}
+                  <span className="tag">{FRESHNESS_LABEL[o.freshness] ?? o.freshness}</span>
+                  <span className="tag">{o.status}</span>
+                  {q ? (
+                    <span className="tag" title={`Advisory planning score only — not a chance of being hired. Coverage ${Math.round(q.coverage * 100)}%.`}>
+                      Priority {q.priorityScore ?? '—'} · {q.recommendation.replace(/_/g, ' ')}
+                    </span>
+                  ) : (
+                    <button className="linklike" onClick={() => qualify(o.id)}>Priority score</button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="muted">Nothing captured yet.</p>

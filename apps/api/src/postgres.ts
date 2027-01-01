@@ -450,7 +450,7 @@ export class PostgresRepository implements Repository {
     await this.db.query('DELETE FROM credit_entries WHERE user_id = $1', [userId]);
   }
 
-  // ----- Job Hunter OS career campaign (encrypted free text; non-sensitive metadata in columns) --
+  // ----- OpennJob campaign career campaign (encrypted free text; non-sensitive metadata in columns) --
 
   private campaignOf(r: Row): Campaign {
     return {

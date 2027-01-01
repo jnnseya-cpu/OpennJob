@@ -124,7 +124,7 @@ export interface OpennJobConfig {
   welcomeCreditMinor?: number;
   welcomeCreditMonths?: number;
   /**
-   * Job Hunter OS master feature flag (spec docs/JOB-HUNTER-OS.md). Default off: every career
+   * OpennJob campaign master feature flag (spec docs/OPENNJOB-CAMPAIGN-SPEC.md). Default off: every career
    * route behaves as not found and no campaign scheduler work runs until the owner enables it.
    * UI hiding alone is not security — the server checks this on every career request.
    */

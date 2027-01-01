@@ -1,13 +1,13 @@
-# Job Hunter OS — Phase 0 gap analysis and non-regression baseline
+# OpennJob campaign — Phase 0 gap analysis and non-regression baseline
 
-This is the Phase 0 deliverable required by `docs/JOB-HUNTER-OS.md` §11 before any feature
+This is the Phase 0 deliverable required by `docs/OPENNJOB-CAMPAIGN-SPEC.md` §11 before any feature
 code. It records the inspected checkout, the baseline checks, a crosswalk of the 17
 requirements (JH-01–17) to the existing OpenNJob implementation, the gaps, the
 non-regression tests that protect current behaviour, and a safe additive migration
 sequence.
 
 It is a living document: each phase updates the crosswalk and the traceability file
-(`docs/JOB-HUNTER-OS-TRACEABILITY.md`).
+(`docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md`).
 
 ## 1. Inspected checkout
 
@@ -16,7 +16,7 @@ It is a living document: each phase updates the crosswalk and the traceability f
 - Working tree: clean at audit (spec + this file added during Phase 0).
 - Node/workspaces: Node ≥20 (built on 22), npm workspaces (`packages/core`, `apps/api`,
   `apps/web`, `apps/extension`, plus the separate JNN-R workspaces `apps/jnn-api`,
-  `apps/jnn-web`, `packages/jnn-core`). Job Hunter OS touches **only** the OpenNJob
+  `apps/jnn-web`, `packages/jnn-core`). OpennJob campaign touches **only** the OpenNJob
   candidate workspaces (`packages/core`, `apps/api`, `apps/web`, `apps/extension`).
 
 ## 2. Baseline checks (actual results at audit)
@@ -35,7 +35,7 @@ a database is present; it must be run on a PostgreSQL-capable environment before
 
 ## 3. Existing implementation surface (what we reuse, never fork)
 
-| Area | Existing location | Reused by Job Hunter OS as |
+| Area | Existing location | Reused by OpennJob campaign as |
 |---|---|---|
 | Domain core | `packages/core/src/{types,matching,preferences,search,packs,passport,tailoring,statement,interview,interview-docs,screening,work-rights,own-answers,pay,outcomes}.ts` | canonical domain; campaign/evidence/priority logic added in new `career-*.ts` modules that consume these |
 | Safety core | `packages/core/src/policy.ts` (`decide()`), `fields.ts` | unchanged; every new document/suggestion passes it exactly; no alternative auto-submit |
@@ -80,7 +80,7 @@ Legend: **Reuse** = satisfied by existing code we extend; **New** = net-new addi
 
 ## 5. Existing production blockers that remain blockers (from GO-LIVE / sources)
 
-Job Hunter OS does not clear any of these; it must not claim to.
+OpennJob campaign does not clear any of these; it must not claim to.
 
 - `docs/sources.md`: most source terms are **unchecked**; some response shapes unverified
   against live APIs. New module must gate on a source-policy registry and never enable a

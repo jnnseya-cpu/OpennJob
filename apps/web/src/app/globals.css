@@ -253,3 +253,4 @@ main.narrow { max-width: 520px; width: 100%; margin-inline: auto; }
 .opplist { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .opplist li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .opplist .tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--accent-soft); color: var(--accent-ink); }
+.linklike { background: none; border: none; color: var(--accent-ink); text-decoration: underline; cursor: pointer; padding: 0; margin-left: 8px; font: inherit; }

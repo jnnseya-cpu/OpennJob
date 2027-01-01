@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [unverified, setUnverified] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState('');
-  // Job Hunter OS command centre: the tab appears only when the server has the feature enabled
+  // OpennJob campaign command centre: the tab appears only when the server has the feature enabled
   // (GET /career/campaign answers 200; it is 404 when the flag is off).
   const [campaignEnabled, setCampaignEnabled] = useState(false);
   // True once the person has an explicit pack choice (stored, or set this session). Until then the

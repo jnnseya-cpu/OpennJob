@@ -134,7 +134,7 @@ services:
       OPENNJOB_SCHEDULER: ${OPENNJOB_SCHEDULER:-true}
       OPENNJOB_OPERATOR_EMAIL: ${OPENNJOB_OPERATOR_EMAIL:-}
       OPENNJOB_RETENTION_DAYS: ${OPENNJOB_RETENTION_DAYS:-}
-      # Job Hunter OS (campaign command centre). On in production so the owner can test it live;
+      # OpennJob campaign (campaign command centre). On in production so the owner can test it live;
       # set to an empty value to hide it again.
       OPENNJOB_CAREER_CAMPAIGN_ENABLED: ${OPENNJOB_CAREER_CAMPAIGN_ENABLED:-true}
     expose:

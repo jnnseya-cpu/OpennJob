@@ -87,6 +87,7 @@ const ROUTES = [
   'POST /career/opportunities/capture',
   'GET /career/opportunities/:id',
   'GET /career/opportunities/:id/duplicates',
+  'GET /career/opportunities/:id/qualify',
   'POST /career/opportunities/:id/pursue',
   'GET /career/application-links',
   'POST /career/application-links/:id/milestone',
@@ -399,7 +400,7 @@ for (const backend of BACKENDS) {
       expect(JSON.stringify((await b.get('/screening').expect(200)).body)).not.toContain('weekends');
     });
 
-    it("career campaign (Job Hunter OS): B's campaign, evidence and opportunities are B's alone", async () => {
+    it("career campaign (OpennJob campaign): B's campaign, evidence and opportunities are B's alone", async () => {
       // A starts a campaign and captures an opportunity.
       const aCamp = (await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201)).body as { id: string; configVersion: number };
       const aOpp = (await t.api.post('/career/opportunities/capture').send({ title: 'Registered Nurse (fictional)', employer: 'Example NHS Trust (fictional)', sourceRef: 'https://careers.example.org/nurse/1', description: "A's private note about this nurse role." }).expect(201)).body as { opportunity: { id: string } };
@@ -409,6 +410,7 @@ for (const backend of BACKENDS) {
       expect((await b.get('/career/opportunities').expect(200)).body).toEqual([]);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}`).expect(404);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/duplicates`).expect(404);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}/qualify`).expect(404);
       await b.post(`/career/opportunities/${aOpp.opportunity.id}/pursue`).send({ route: 'manual', externalRef: 'x' }).expect(404);
 
       // B cannot change A's campaign, even knowing its id and version.

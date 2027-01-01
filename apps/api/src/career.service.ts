@@ -4,15 +4,22 @@ import {
   canonicalOpportunityKey,
   deriveFreshness,
   duplicateRelation,
+  matchJob,
+  preferencesOf,
+  qualifyOpportunity,
 } from '@opennjob/core';
 import type {
   ApplicationLink,
   Campaign,
   CampaignMilestone,
+  ComponentAssessment,
   CvRevision,
   EvidenceClaim,
   MilestoneType,
+  OpportunityQualification,
   OpportunityRecord,
+  Passport,
+  PriorityComponentKey,
 } from '@opennjob/core';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
@@ -45,7 +52,7 @@ const CANDIDATE_MILESTONES = new Set<MilestoneType>([
 ]);
 
 /**
- * Job Hunter OS — candidate-side career campaign service (Phase 1). Every method is scoped by the
+ * OpennJob campaign — candidate-side career campaign service (Phase 1). Every method is scoped by the
  * authenticated userId (never from a body/query/path). The whole service is gated by the
  * `careerCampaignEnabled` feature flag: when off, every route behaves as not found, so the feature
  * is invisible and inert in production until the owner enables it. It reuses the existing
@@ -399,6 +406,55 @@ export class CareerService {
   async listApplicationLinks(userId: string): Promise<ApplicationLink[]> {
     this.ensureEnabled();
     return this.deps.repository.listApplicationLinks(userId);
+  }
+
+  // ----- JH-06 candidate opportunity qualification (advisory priority score) -----------
+
+  /**
+   * The advisory campaign priority score for one captured opportunity. It reuses the EXISTING
+   * matcher for the match component (no new scoring of fit) and derives only freshness and
+   * geography deterministically from confirmed data; everything else stays 'unknown' until evidence
+   * mapping (later phase). It never touches eligibility, the 80% rule or any submission policy.
+   */
+  async qualify(userId: string, opportunityId: string): Promise<OpportunityQualification> {
+    this.ensureEnabled();
+    const opp = await this.getOpportunity(userId, opportunityId);
+    const profile = await this.deps.repository.getProfile(userId);
+    const passport = (await this.deps.repository.getPassport(userId)) ?? ({ rightToWorkConfirmed: false, training: [], referees: [] } as Passport);
+    const preferences = preferencesOf(profile);
+    const components: Partial<Record<PriorityComponentKey, ComponentAssessment>> = {};
+
+    let originalMatch = { score: 0, eligible: true, unmetEssential: [] as string[] };
+    const job = opp.jobId ? await this.deps.repository.getJob(opp.jobId) : undefined;
+    if (job && profile) {
+      const m = matchJob(job, profile.cvText, passport, preferences);
+      originalMatch = { score: m.score, eligible: m.eligible, unmetEssential: m.unmetEssential };
+    } else {
+      // No catalogue match for a manually captured opportunity: the match component is honestly unknown.
+      components.match = { state: 'unknown', reason: 'No catalogue vacancy is linked yet, so the existing match cannot be computed.' };
+    }
+
+    // Freshness and route confidence: mapped from the stored freshness (deterministic).
+    const freshnessValue: Record<string, number> = {
+      verified_live: 1, first_seen: 0.8, stale_unverified: 0.4, signal_only: 0.2,
+      expired: 0, closed: 0, unavailable: 0, source_blocked: 0,
+    };
+    components.freshness = { state: 'assessed', value: freshnessValue[opp.freshness] ?? 0, reason: `Freshness: ${opp.freshness}.` };
+
+    // Geography: only when the person has confirmed places and the advert names a location.
+    if (opp.location && preferences.cities?.length) {
+      const hit = preferences.cities.some((c) => opp.location!.toLowerCase().includes(c.toLowerCase()));
+      components.geography = { state: 'assessed', value: hit ? 1 : 0.3, reason: hit ? 'Matches a location you confirmed.' : 'Location known but not one you confirmed.' };
+    }
+
+    const revisions = await this.deps.repository.listCvRevisions(userId);
+    return qualifyOpportunity({
+      opportunityId: opp.id,
+      jobRevisionHash: opp.canonicalKey,
+      evidenceRevisionId: revisions[0]?.id ?? 'none',
+      originalMatch,
+      components,
+    });
   }
 
   // ----- JH-17 export (account export calls this; deletion is via repository.deleteUser) ----
