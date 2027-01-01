@@ -101,6 +101,10 @@ services:
       OPENNJOB_DAILY_APPLICATION_LIMIT: ${OPENNJOB_DAILY_APPLICATION_LIMIT:-20}
       OPENNJOB_DUPLICATE_DAYS: ${OPENNJOB_DUPLICATE_DAYS:-30}
       OPENNJOB_OPERATOR_KEY: ${OPENNJOB_OPERATOR_KEY:-}
+      # The admin console (/admin). Set both to seed the first admin on start-up; it must then enrol
+      # TOTP MFA at first sign-in. Unset = no admin is created. A weak password is refused.
+      OPENNJOB_ADMIN_EMAIL: ${OPENNJOB_ADMIN_EMAIL:-}
+      OPENNJOB_ADMIN_PASSWORD: ${OPENNJOB_ADMIN_PASSWORD:-}
       # Daily jobs on London time: 06:00 discovery, 09:00 report, 03:00 retention (if set).
       OPENNJOB_SCHEDULER: ${OPENNJOB_SCHEDULER:-true}
       OPENNJOB_OPERATOR_EMAIL: ${OPENNJOB_OPERATOR_EMAIL:-}
