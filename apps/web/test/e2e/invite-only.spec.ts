@@ -24,7 +24,7 @@ test.afterAll(async () => {
 
 test('only the invited address can register; the page says the pilot is invite-only', async ({ page }) => {
   await page.goto(`${web.url}/register/`);
-  await expect(page.getByText('OpennJob is in a private pilot. Only invited email addresses can create an account.')).toBeVisible();
+  await expect(page.getByText('Registration is currently by invitation only. Only invited email addresses can create an account.')).toBeVisible();
 
   const fill = async (email: string) => {
     await page.getByLabel('Email address', { exact: true }).fill(email);
@@ -35,7 +35,7 @@ test('only the invited address can register; the page says the pilot is invite-o
   };
 
   await fill('someone.else@example.org');
-  await expect(page.locator('form .note.bad')).toHaveText('Registration is by invitation only during the pilot');
+  await expect(page.locator('form .note.bad')).toHaveText('Registration is currently by invitation only');
   await expect(page).toHaveURL(/\/register\/$/);
 
   await fill(INVITED.toUpperCase());

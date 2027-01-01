@@ -17,7 +17,7 @@ export default function ContactPage() {
       </ul>
 
       <h3>What to expect</h3>
-      <p>We aim to reply within [e.g. 2 working days]. OpennJob is a pilot run by a small team, so please bear with us.</p>
+      <p>We aim to reply within [e.g. 2 working days]. OpennJob is run by a small team, so please bear with us.</p>
 
       <p className="small muted">
         OpennJob does not guarantee a job or an interview, and cannot give legal, immigration or careers advice. For how the service

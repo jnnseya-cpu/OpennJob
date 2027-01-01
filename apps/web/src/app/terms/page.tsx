@@ -17,7 +17,7 @@ export default function TermsPage() {
       <p>OpennJob (“we”, “us”) is operated by [Company name], [registered address], company number [number]. These terms govern your use of the OpennJob website and service.</p>
 
       <h3>2. Eligibility and your account</h3>
-      <p>You must be 18 or over and legally able to work in the countries you apply to. Keep your password safe; you are responsible for activity on your account. One account per person. Accounts may currently be by invitation.</p>
+      <p>You must be 18 or over and legally able to work in the countries you apply to. Keep your password safe; you are responsible for activity on your account. One account per person.</p>
 
       <h3>3. What the service does — and does not do</h3>
       <ul>
@@ -42,7 +42,7 @@ export default function TermsPage() {
       </p>
 
       <h3>6. Fees</h3>
-      <p>[Describe any subscription or fees, billing cycle, trials and refunds here, or state that the service is currently free during the pilot.] Prices and what each plan includes are shown before you pay.</p>
+      <p>[Describe the pay-as-you-go pricing, how each charge is calculated, prepaid credits, top-ups and refunds here, and name the payment providers used.] Prices and what each action costs are shown before you pay.</p>
 
       <h3>7. Intellectual property</h3>
       <p>You keep ownership of your CV and the content you provide. You grant us a licence to process it solely to provide the service. The OpennJob software, brand and site are ours or our licensors’.</p>

@@ -76,15 +76,15 @@ test.afterAll(async () => {
   await api?.stop();
 });
 
-test('the landing page is public, honest about the pilot, and leads to registration', async () => {
+test('the landing page is public, honest about what it is, and leads to registration', async () => {
   await page.goto(`${web.url}/`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('The applications are drafted. The signature is yours.');
-  await expect(page.getByText('Private pilot · by invitation')).toBeVisible();
+  await expect(page.getByText('Open to everyone')).toBeVisible();
   await page.locator('#limits').scrollIntoViewIfNeeded();
   await expect(page.locator('#limits h2')).toHaveText('The parts we decided to leave to you.');
   await expect(page.locator('#limits')).toContainText('Answer a declaration');
   await noSideScroll();
-  await page.getByRole('link', { name: 'Request access' }).click();
+  await page.getByRole('link', { name: 'Create your account' }).first().click();
   await expect(page).toHaveURL(/\/register\/$/);
 });
 

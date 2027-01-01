@@ -26,7 +26,7 @@ export function SiteFooter() {
         ))}
       </nav>
       <p className="small muted">
-        © {new Date().getFullYear()} OpennJob. Pilot build — no job or interview is guaranteed. OpennJob prepares applications and,
+        © {new Date().getFullYear()} OpennJob. Early build — no job or interview is guaranteed. OpennJob prepares applications and,
         where you allow it, sends them; you remain responsible for what is submitted in your name.
       </p>
     </footer>

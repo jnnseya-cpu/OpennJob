@@ -49,7 +49,7 @@ export default function Landing() {
         <header className="lp-hero">
           {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image optimiser */}
           <img className="lp-logo-hero lp-reveal" src="/brand/opennjob-logo-512.png" alt="" width={260} height={260} />
-          <p className="lp-eyebrow lp-reveal">Private pilot · by invitation</p>
+          <p className="lp-eyebrow lp-reveal">Open to everyone</p>
           <h1 className="lp-reveal">
             The applications are drafted. <em>The signature is yours.</em>
           </h1>
@@ -59,13 +59,13 @@ export default function Landing() {
           </p>
           <div className="lp-cta lp-reveal">
             <Link className="lp-btn solid" href="/register/">
-              Request access
+              Create your account
             </Link>
             <a className="lp-btn" href="#how">
               See how it works
             </a>
           </div>
-          <p className="lp-fine lp-reveal">Pilot accounts only. If you have an invitation, register with the address it was sent to.</p>
+          <p className="lp-fine lp-reveal">You always review and submit your own applications. No job or interview is guaranteed.</p>
         </header>
 
         <figure className="lp-stage" aria-label="The review screen, with fictional data">
@@ -200,16 +200,16 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="lp-pilot lp-reveal" aria-label="Pilot">
-          <p className="lp-eyebrow">The pilot</p>
-          <h2>Built with one applicant before it is offered to anyone else.</h2>
+        <section className="lp-pilot lp-reveal" aria-label="Honest about what this is">
+          <p className="lp-eyebrow">Honest about what this is</p>
+          <h2>New, and still proving itself on real applications.</h2>
           <p>
-            OpennJob is being proved with a single experienced construction and infrastructure professional. It opens to others once it has
-            earned real interviews. Until then, accounts are by invitation.
+            OpennJob is newly open. It has not yet been used at scale on employers’ live application sites, so treat it as a capable
+            assistant, not a guarantee: you review every application and you press submit. It does not promise a job or an interview.
           </p>
           <div className="lp-cta">
             <Link className="lp-btn solid" href="/register/">
-              I have an invitation
+              Create your account
             </Link>
             <Link className="lp-btn" href="/signin/">
               Sign in

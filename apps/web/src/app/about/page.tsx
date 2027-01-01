@@ -24,9 +24,9 @@ export default function AboutPage() {
 
       <h3>Who it is for</h3>
       <p>
-        It is being proved first with experienced professionals in regulated and technical fields — healthcare, construction, energy and
-        similar — where a truthful, well-matched application matters more than sheer quantity. Accounts are currently by invitation while
-        the pilot runs.
+        It is built for experienced professionals in regulated and technical fields — healthcare, construction, energy and similar —
+        where a truthful, well-matched application matters more than sheer quantity. It is newly open and still proving itself on real
+        applications, so treat it as a capable assistant rather than a guarantee.
       </p>
 
       <h3>How we handle your data</h3>

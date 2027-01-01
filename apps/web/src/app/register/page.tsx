@@ -55,7 +55,7 @@ export default function RegisterPage() {
       </div>
       {versions?.registration === 'invite' ? (
         <div className="note ok" role="status">
-          OpennJob is in a private pilot. Only invited email addresses can create an account.
+          Registration is currently by invitation only. Only invited email addresses can create an account.
         </div>
       ) : null}
       <form className="card" onSubmit={submit}>

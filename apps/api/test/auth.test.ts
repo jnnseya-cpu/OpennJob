@@ -126,7 +126,7 @@ describe('POST /auth/register', () => {
     t = await createTestApp({ config: testConfig({ registrationAllowlist: ['bola.adeyemi@example.org'] }) });
     await t.raw().get('/auth/versions').expect(200, { termsVersion: 'terms-test-1', privacyVersion: 'privacy-test-1', registration: 'invite' });
     const refused = await t.raw().post('/auth/register').send(registration({ email: 'chidi.eze@example.org' })).expect(403);
-    expect(refused.body.message).toBe('Registration is by invitation only during the pilot');
+    expect(refused.body.message).toBe('Registration is currently by invitation only');
     expect(await t.deps.repository.getUserByEmail('chidi.eze@example.org')).toBeUndefined();
     // The invited address, in any case and with spaces, is accepted.
     await t.raw().post('/auth/register').send(registration({ email: '  Bola.Adeyemi@Example.org ' })).expect(201);

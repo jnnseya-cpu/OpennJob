@@ -81,9 +81,9 @@ export class AccountService {
 
   async register(input: RegisterInput) {
     const { termsVersion, privacyVersion, registrationAllowlist } = this.deps.config;
-    // Private pilot: only invited addresses may create an account. The email schema has already lower-cased it.
+    // Invite gate: when an allowlist is set, only those addresses may create an account. The email schema has already lower-cased it.
     if (registrationAllowlist.length > 0 && !registrationAllowlist.includes(input.email)) {
-      throw new ForbiddenException('Registration is by invitation only during the pilot');
+      throw new ForbiddenException('Registration is currently by invitation only');
     }
     // Consent is to a named version. Accepting some other version is not accepting this one.
     if (input.acceptedTermsVersion !== termsVersion || input.acceptedPrivacyVersion !== privacyVersion) {
