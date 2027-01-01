@@ -21,14 +21,14 @@
     "test:agent": "cd career-agent && $( [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3 ) -m unittest discover -s tests"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.1",
-    "@types/chrome": "^0.0.326",
+    "@playwright/test": "1.66.1",
+    "@types/chrome": "^0.3.10",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20.14.0",
     "@types/pg": "^8.23.1",
-    "@types/supertest": "^6.0.2",
-    "esbuild": "^0.25.0",
-    "supertest": "^7.0.0",
+    "@types/supertest": "^7.2.1",
+    "esbuild": "^0.28.2",
+    "supertest": "^7.3.2",
     "typescript": "^5.6.0",
     "vitest": "^3.2.4"
   },
