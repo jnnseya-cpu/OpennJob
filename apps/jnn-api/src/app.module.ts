@@ -34,6 +34,8 @@ import { CommsService } from './comms.service';
 import { PrivacyService } from './privacy.service';
 import { LocalController } from './local.controller';
 import { LocalService } from './local.service';
+import { IntegrityController } from './integrity.controller';
+import { IntegrityService } from './integrity.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -59,6 +61,7 @@ export class AppModule {
         PlacementController,
         CommsController,
         LocalController,
+        IntegrityController,
       ],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
@@ -80,6 +83,7 @@ export class AppModule {
         CommsService,
         PrivacyService,
         LocalService,
+        IntegrityService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],

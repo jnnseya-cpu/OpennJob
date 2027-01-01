@@ -341,3 +341,33 @@ export const localDecisionSchema = z
     reason: text(1000),
   })
   .strict();
+
+// ---- §18: assessment integrity ----
+
+const INTEGRITY_EVENT = [
+  'ATTEMPT_STARTED', 'ATTEMPT_SUBMITTED', 'SESSION_REPLAY_FLAG', 'VARIANT_EXPOSURE_FLAG', 'RESPONSE_VERSION_FLAG',
+  'DISCLOSED_PASTE_BLOCK_EVENT', 'DISCLOSED_VISIBILITY_EVENT', 'CANDIDATE_CLARIFICATION_REQUESTED',
+  'ALTERNATE_ATTEMPT_PENDING', 'HUMAN_REVIEW_REQUESTED', 'PROTOCOL_COMPLETE_REVIEWED',
+] as const;
+
+export const approveIntegrityPolicySchema = z
+  .object({
+    blueprintRef: idText,
+    mode: z.enum(['SELF_ADMINISTERED_INDEPENDENT', 'SELF_ADMINISTERED_AUTHENTICITY_SEQUENCE', 'ACCESSIBLE_EQUIVALENT', 'LATER_HUMAN_INTERVIEW_VALIDATION']),
+    instructions: text(2000),
+    permittedAids: text(1000),
+    requiredVerification: z.boolean(),
+    reasonableAdjustments: text(1000),
+  })
+  .strict();
+
+export const openIntegrityCaseSchema = z.object({ attemptRef: idText }).strict();
+export const integrityEventSchema = z.object({ eventType: z.enum(INTEGRITY_EVENT), evidenceRef: z.string().trim().max(80).regex(/^[A-Za-z0-9_-]+$/).optional() }).strict();
+export const integrityReviewSchema = z
+  .object({
+    status: z.enum(['PROTOCOL_COMPLETE_REVIEWED', 'APPROVED_EQUIVALENT_REVIEWED', 'NOT_VERIFIED_WITH_REASON']),
+    reason: text(1000),
+    claimantExplanation: optionalText(2000),
+  })
+  .strict();
+export const authenticitySchema = z.object({ freshItemVersion: idText, responseRef: idText, expiresAt: isoDateTime }).strict();

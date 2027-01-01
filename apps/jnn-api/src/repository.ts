@@ -15,6 +15,7 @@ import type { Offer, PlacementIntent } from './placement-types';
 import type { CommsMessage } from './comms-types';
 import type { PrivacyRequest, Challenge } from './privacy-types';
 import type { JobBaseVersion, LocalCase, LocalClaim, LocalPolicyVersion } from './local-types';
+import type { AuthenticityVerification, IntegrityCase, IntegrityPolicyVersion } from './integrity-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -195,6 +196,17 @@ export interface JnnRepository {
   getLocalCase(id: string): Promise<LocalCase | undefined>;
   saveLocalCase(c: LocalCase): Promise<void>;
   findLocalCaseByApplication(applicationId: string): Promise<LocalCase | undefined>;
+
+  // Assessment integrity (§18)
+  createIntegrityPolicy(p: IntegrityPolicyVersion): Promise<void>;
+  listIntegrityPoliciesByTenant(tenantId: string): Promise<IntegrityPolicyVersion[]>;
+  createIntegrityCase(c: IntegrityCase): Promise<void>;
+  getIntegrityCase(id: string): Promise<IntegrityCase | undefined>;
+  saveIntegrityCase(c: IntegrityCase): Promise<void>;
+  listIntegrityCasesByTenant(tenantId: string): Promise<IntegrityCase[]>;
+  createAuthenticityVerification(v: AuthenticityVerification): Promise<void>;
+  getAuthenticityVerification(id: string): Promise<AuthenticityVerification | undefined>;
+  saveAuthenticityVerification(v: AuthenticityVerification): Promise<void>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -481,4 +493,18 @@ export class InMemoryJnnRepository implements JnnRepository {
   saveLocalCase = (c: LocalCase): Promise<void> => this.put(this.localCases, c);
   findLocalCaseByApplication = (applicationId: string): Promise<LocalCase | undefined> =>
     this.list(this.localCases, (c) => c.applicationId === applicationId && c.supersededBy === null).then((xs) => xs[xs.length - 1]);
+
+  private readonly integrityPolicies = new Map<string, IntegrityPolicyVersion>();
+  private readonly integrityCases = new Map<string, IntegrityCase>();
+  private readonly authenticityVerifications = new Map<string, AuthenticityVerification>();
+
+  createIntegrityPolicy = (p: IntegrityPolicyVersion): Promise<void> => this.put(this.integrityPolicies, p);
+  listIntegrityPoliciesByTenant = (tenantId: string): Promise<IntegrityPolicyVersion[]> => this.list(this.integrityPolicies, (p) => p.tenantId === tenantId);
+  createIntegrityCase = (c: IntegrityCase): Promise<void> => this.put(this.integrityCases, c);
+  getIntegrityCase = (id: string): Promise<IntegrityCase | undefined> => this.get(this.integrityCases, id);
+  saveIntegrityCase = (c: IntegrityCase): Promise<void> => this.put(this.integrityCases, c);
+  listIntegrityCasesByTenant = (tenantId: string): Promise<IntegrityCase[]> => this.list(this.integrityCases, (c) => c.tenantId === tenantId);
+  createAuthenticityVerification = (v: AuthenticityVerification): Promise<void> => this.put(this.authenticityVerifications, v);
+  getAuthenticityVerification = (id: string): Promise<AuthenticityVerification | undefined> => this.get(this.authenticityVerifications, id);
+  saveAuthenticityVerification = (v: AuthenticityVerification): Promise<void> => this.put(this.authenticityVerifications, v);
 }
