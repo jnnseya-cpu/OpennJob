@@ -31,3 +31,6 @@ export type { AssessmentBlueprint, BlueprintSection, BlueprintCriterion } from '
 
 export { buildAssessment, deriveRecommendation } from './pipeline';
 export type { CriterionMark, AssessmentInputs } from './pipeline';
+
+export { APPLICATION_STAGES, NEUTRAL_EXITS, ADVERSE_OUTCOMES, allowedTransitions, canTransition, assertTransition, isTerminal, isAdverseOutcome } from './lifecycle';
+export type { ApplicationStage, TransitionContext } from './lifecycle';

@@ -34,6 +34,11 @@ decisions (a real domain, an identity provider, comms/AI providers, legal sign-o
   model call, no storage. It decides nothing about a person — `review_required` is always true,
   there is no admit/reject value anywhere, unknown evidence is never scored zero, and the
   recommendation is only an advisory routing hint for a human reviewer.
+- **The application lifecycle state machine** (`lifecycle.ts`) — the DRAFT→…→ASSIGNMENT_ACTIVE
+  stages as a guarded graph. The guards are the safety rules: an interview is never scheduled except
+  from an explicit `HUMAN_INTERVIEW_APPROVED`, an adverse outcome (non-progression, employer block)
+  needs a recorded human decision so there is no automated rejection or silent waitlist expiry, and
+  a candidate may withdraw or a posting close from any live stage with neutral handling.
 
 ## What this package is not
 
@@ -54,6 +59,7 @@ src/
   bridge.ts          optional VERYX workforce bridge event envelope (off by default)
   blueprint.ts       locked four-section requisition blueprint + validation
   pipeline.ts        deterministic assessment builder + advisory recommendation
+  lifecycle.ts       application stage machine (guards the safety rules)
   index.ts           public surface
 test/
   fixtures/          the JNN developer pack's synthetic examples
