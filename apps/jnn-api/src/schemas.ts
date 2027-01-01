@@ -155,3 +155,50 @@ export const applySchema = z
     accessibilitySupport: z.boolean().optional(),
   })
   .strict();
+
+// ---- R04: Test Studio, delivery, marking ----
+
+export const ITEM_TYPES = ['OBJECTIVE_SINGLE', 'OBJECTIVE_MULTI', 'NUMERIC', 'SHORT_TEXT', 'WORK_SAMPLE', 'SCENARIO_SJT', 'BEHAVIOURAL_STAR', 'MANUAL_OBSERVATION'] as const;
+export const CRITERION_STATUSES = ['ASSESSED', 'UNKNOWN', 'NEEDS_VERIFICATION', 'PENDING_MARK', 'ALTERNATIVE_PENDING'] as const;
+
+const idText = text(128);
+const sourceRef = z.object({ revision_id: idText, locator: text(256) }).strict();
+
+export const createItemSchema = z
+  .object({
+    criterionId: idText,
+    type: z.enum(ITEM_TYPES),
+    prompt: text(4000),
+    options: z.array(z.object({ id: idText, label: text(500) }).strict()).max(20).default([]),
+    correctOptionIds: z.array(idText).max(20).optional(),
+    numericValue: z.number().optional(),
+    numericTolerance: z.number().min(0).optional(),
+    anchors: z.array(text(1000)).max(5).default([]),
+    equivalenceGroup: optionalText(128),
+    accessibleVariantOf: optionalText(128),
+  })
+  .strict();
+
+export const createFormSchema = z
+  .object({
+    itemIds: z.array(idText).min(1).max(100),
+    durationMinutes: z.number().int().min(1).max(600).optional(),
+    attemptLimit: z.number().int().min(1).max(10).default(1),
+    allowResume: z.boolean().default(true),
+    accommodationsNote: optionalText(1000),
+  })
+  .strict();
+
+export const assignTestSchema = z.object({ formVersionId: idText, dueAt: isoDateTime.optional(), accommodationCaseId: optionalText(128) }).strict();
+
+export const saveResponseSchema = z.object({ itemId: idText, value: z.string().max(10000) }).strict();
+
+export const moderateMarkSchema = z
+  .object({
+    criterionId: idText,
+    status: z.enum(CRITERION_STATUSES),
+    band: z.number().int().min(0).max(4).nullable().optional(),
+    reason: text(2000),
+    sourceRefs: z.array(sourceRef).max(20).optional(),
+  })
+  .strict();

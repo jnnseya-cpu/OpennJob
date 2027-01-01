@@ -9,6 +9,7 @@ import type {
   RubricVersion,
 } from './crm-types';
 import type { Application, Job } from './job-types';
+import type { Attempt, CriterionMarkRecord, ItemVersion, TestAssignment, TestFormVersion } from './studio-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -107,6 +108,31 @@ export interface JnnRepository {
   listApplicationsBySubject(subject: string): Promise<Application[]>;
   findApplicationBySubjectAndJob(subject: string, jobId: string): Promise<Application | undefined>;
   listApplicationsByJob(jobId: string): Promise<Application[]>;
+
+  // Test Studio: items, forms
+  createItem(item: ItemVersion): Promise<void>;
+  getItem(id: string): Promise<ItemVersion | undefined>;
+  saveItem(item: ItemVersion): Promise<void>;
+  listItemsByRequisition(requisitionId: string): Promise<ItemVersion[]>;
+  createForm(form: TestFormVersion): Promise<void>;
+  getForm(id: string): Promise<TestFormVersion | undefined>;
+  saveForm(form: TestFormVersion): Promise<void>;
+  listFormsByRequisition(requisitionId: string): Promise<TestFormVersion[]>;
+
+  // Assessment delivery: assignments, attempts
+  createAssignment(a: TestAssignment): Promise<void>;
+  getAssignment(id: string): Promise<TestAssignment | undefined>;
+  saveAssignment(a: TestAssignment): Promise<void>;
+  listAssignmentsByApplication(applicationId: string): Promise<TestAssignment[]>;
+  createAttempt(a: Attempt): Promise<void>;
+  getAttempt(id: string): Promise<Attempt | undefined>;
+  saveAttempt(a: Attempt): Promise<void>;
+  findAttemptByAssignment(assignmentId: string): Promise<Attempt | undefined>;
+
+  // Marks
+  createMark(m: CriterionMarkRecord): Promise<void>;
+  getMark(id: string): Promise<CriterionMarkRecord | undefined>;
+  listMarksByApplication(applicationId: string): Promise<CriterionMarkRecord[]>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -289,4 +315,33 @@ export class InMemoryJnnRepository implements JnnRepository {
   findApplicationBySubjectAndJob = (subject: string, jobId: string): Promise<Application | undefined> =>
     this.list(this.applications, (a) => a.subject === subject && a.jobId === jobId).then((xs) => xs[0]);
   listApplicationsByJob = (jobId: string): Promise<Application[]> => this.list(this.applications, (a) => a.jobId === jobId);
+
+  private readonly items = new Map<string, ItemVersion>();
+  private readonly forms = new Map<string, TestFormVersion>();
+  private readonly assignments = new Map<string, TestAssignment>();
+  private readonly attempts = new Map<string, Attempt>();
+  private readonly marks = new Map<string, CriterionMarkRecord>();
+
+  createItem = (i: ItemVersion): Promise<void> => this.put(this.items, i);
+  getItem = (id: string): Promise<ItemVersion | undefined> => this.get(this.items, id);
+  saveItem = (i: ItemVersion): Promise<void> => this.put(this.items, i);
+  listItemsByRequisition = (requisitionId: string): Promise<ItemVersion[]> => this.list(this.items, (i) => i.requisitionId === requisitionId);
+  createForm = (f: TestFormVersion): Promise<void> => this.put(this.forms, f);
+  getForm = (id: string): Promise<TestFormVersion | undefined> => this.get(this.forms, id);
+  saveForm = (f: TestFormVersion): Promise<void> => this.put(this.forms, f);
+  listFormsByRequisition = (requisitionId: string): Promise<TestFormVersion[]> => this.list(this.forms, (f) => f.requisitionId === requisitionId);
+
+  createAssignment = (a: TestAssignment): Promise<void> => this.put(this.assignments, a);
+  getAssignment = (id: string): Promise<TestAssignment | undefined> => this.get(this.assignments, id);
+  saveAssignment = (a: TestAssignment): Promise<void> => this.put(this.assignments, a);
+  listAssignmentsByApplication = (applicationId: string): Promise<TestAssignment[]> => this.list(this.assignments, (a) => a.applicationId === applicationId);
+  createAttempt = (a: Attempt): Promise<void> => this.put(this.attempts, a);
+  getAttempt = (id: string): Promise<Attempt | undefined> => this.get(this.attempts, id);
+  saveAttempt = (a: Attempt): Promise<void> => this.put(this.attempts, a);
+  findAttemptByAssignment = (assignmentId: string): Promise<Attempt | undefined> =>
+    this.list(this.attempts, (a) => a.assignmentId === assignmentId).then((xs) => xs[0]);
+
+  createMark = (m: CriterionMarkRecord): Promise<void> => this.put(this.marks, m);
+  getMark = (id: string): Promise<CriterionMarkRecord | undefined> => this.get(this.marks, id);
+  listMarksByApplication = (applicationId: string): Promise<CriterionMarkRecord[]> => this.list(this.marks, (m) => m.applicationId === applicationId);
 }

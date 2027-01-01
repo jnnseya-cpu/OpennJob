@@ -50,6 +50,11 @@ export type Capability =
   | 'application:read_evidence'
   | 'assessment:moderate'
   | 'blueprint:approve'
+  | 'test:author'
+  | 'test:approve'
+  | 'test:assign'
+  | 'mark:auto'
+  | 'assessment:build'
   | 'review:decide'
   | 'interview:authorise'
   | 'offer:approve'
@@ -60,7 +65,17 @@ export type Capability =
 
 const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
   candidate: ['candidate:self'],
-  recruiter: ['crm:write', 'requisition:write', 'application:read_evidence', 'assessment:moderate', 'review:decide', 'interview:authorise'],
+  recruiter: [
+    'crm:write',
+    'requisition:write',
+    'application:read_evidence',
+    'assessment:moderate',
+    'test:author',
+    'test:assign',
+    'mark:auto',
+    'review:decide',
+    'interview:authorise',
+  ],
   operations_lead: [
     'crm:write',
     'requisition:write',
@@ -70,6 +85,11 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
     'application:read_evidence',
     'assessment:moderate',
     'blueprint:approve',
+    'test:author',
+    'test:approve',
+    'test:assign',
+    'mark:auto',
+    'assessment:build',
     'review:decide',
     'interview:authorise',
     'offer:approve',
@@ -79,7 +99,9 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
   independent_reviewer: ['application:read_evidence', 'assessment:moderate', 'review:decide'],
   auditor: ['audit:read'],
   data_protection_lead: ['privacy:handle', 'audit:read'],
-  service_principal: [],
+  // The deterministic Objective Marking Service and the composite assessment builder run as a
+  // scoped service principal (§14.6); it proposes/auto-marks but holds no human-review authority.
+  service_principal: ['mark:auto', 'assessment:build'],
 };
 
 export function roleHasCapability(role: JnnRole, capability: Capability): boolean {

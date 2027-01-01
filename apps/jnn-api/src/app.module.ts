@@ -17,6 +17,10 @@ import { JobService } from './job.service';
 import { PublicController } from './public.controller';
 import { MyController } from './my.controller';
 import { ApplicationService } from './application.service';
+import { StudioController } from './studio.controller';
+import { StudioService } from './studio.service';
+import { AssessmentDeliveryService } from './assessment-delivery.service';
+import { MarkingService } from './marking.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -29,7 +33,16 @@ export class AppModule {
   static register(deps: JnnDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, IdentityController, CrmController, RequisitionController, JobsController, PublicController, MyController],
+      controllers: [
+        HealthController,
+        IdentityController,
+        CrmController,
+        RequisitionController,
+        JobsController,
+        PublicController,
+        MyController,
+        StudioController,
+      ],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
         IdentityService,
@@ -38,6 +51,9 @@ export class AppModule {
         RubricService,
         JobService,
         ApplicationService,
+        StudioService,
+        AssessmentDeliveryService,
+        MarkingService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],
