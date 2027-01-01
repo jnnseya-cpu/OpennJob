@@ -7,6 +7,28 @@
 
 export const FIRST_PARTY_CHANNEL = 'first_party';
 
+/**
+ * The shared communications provider (R34). NOT-CONNECTED by default: a command is accepted into
+ * the sandbox outbox with a receipt, but there is no live email/SMS/WhatsApp provider, so nothing
+ * is ever recorded as delivered that was not actually sent. No recipient details or PII pass
+ * through — the command carries references only.
+ */
+export interface CommsSendResult {
+  accepted: boolean;
+  providerRef: string | null;
+  note: string;
+}
+
+export interface CommsPort {
+  readonly connected: boolean;
+  send(input: { commandId: string; newProviderRef: () => string }): Promise<CommsSendResult>;
+}
+
+export const notConnectedComms: CommsPort = {
+  connected: false,
+  send: () => Promise.resolve({ accepted: true, providerRef: null, note: 'Queued in the sandbox outbox; no live delivery provider is connected.' }),
+};
+
 export type ChannelStatus = 'live' | 'unknown' | 'closed';
 
 export interface PublishChannelResult {

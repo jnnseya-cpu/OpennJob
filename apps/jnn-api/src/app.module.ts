@@ -29,6 +29,9 @@ import { PlacementController } from './placement.controller';
 import { OfferService } from './offer.service';
 import { PlacementService } from './placement.service';
 import { ReportingService } from './reporting.service';
+import { CommsController } from './comms.controller';
+import { CommsService } from './comms.service';
+import { PrivacyService } from './privacy.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -52,6 +55,7 @@ export class AppModule {
         StudioController,
         ReviewController,
         PlacementController,
+        CommsController,
       ],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
@@ -70,6 +74,8 @@ export class AppModule {
         OfferService,
         PlacementService,
         ReportingService,
+        CommsService,
+        PrivacyService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],

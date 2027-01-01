@@ -4,10 +4,12 @@ import { Actor, CurrentActor, Roles } from './auth';
 import { ApplicationService } from './application.service';
 import { AssessmentDeliveryService, type CandidateAttemptView } from './assessment-delivery.service';
 import { OfferService } from './offer.service';
+import { PrivacyService } from './privacy.service';
 import type { Application } from './job-types';
 import type { Attempt } from './studio-types';
 import type { Offer } from './placement-types';
-import { ZodPipe, saveResponseSchema } from './schemas';
+import type { Challenge, PrivacyRequest } from './privacy-types';
+import { ZodPipe, privacyRequestSchema, raiseChallengeSchema, saveResponseSchema } from './schemas';
 
 /**
  * A candidate's own applications and test attempts (R03/R04, §14.7). Everything is scoped to the
@@ -19,6 +21,7 @@ export class MyController {
     @Inject(ApplicationService) private readonly applications: ApplicationService,
     @Inject(AssessmentDeliveryService) private readonly delivery: AssessmentDeliveryService,
     @Inject(OfferService) private readonly offers: OfferService,
+    @Inject(PrivacyService) private readonly privacy: PrivacyService,
   ) {}
 
   @Get('applications')
@@ -75,5 +78,29 @@ export class MyController {
   @Post('applications/:id/offer/decline')
   declineOffer(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<Offer> {
     return this.offers.respond(actor.subject, id, false);
+  }
+
+  @Roles('candidate')
+  @Post('privacy-requests')
+  raisePrivacy(@CurrentActor() actor: Actor, @Body(new ZodPipe(privacyRequestSchema)) body: z.infer<typeof privacyRequestSchema>): Promise<PrivacyRequest> {
+    return this.privacy.raise(actor, body.type);
+  }
+
+  @Roles('candidate')
+  @Get('privacy-requests')
+  myPrivacy(@CurrentActor() actor: Actor): Promise<PrivacyRequest[]> {
+    return this.privacy.listMine(actor);
+  }
+
+  @Roles('candidate')
+  @Post('applications/:id/challenges')
+  raiseChallenge(@CurrentActor() actor: Actor, @Param('id') id: string, @Body(new ZodPipe(raiseChallengeSchema)) body: z.infer<typeof raiseChallengeSchema>): Promise<Challenge> {
+    return this.privacy.raiseChallenge(actor, id, body);
+  }
+
+  @Roles('candidate')
+  @Get('challenges')
+  myChallenges(@CurrentActor() actor: Actor): Promise<Challenge[]> {
+    return this.privacy.listMyChallenges(actor);
   }
 }

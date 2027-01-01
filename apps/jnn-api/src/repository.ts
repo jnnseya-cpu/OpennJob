@@ -12,6 +12,8 @@ import type { Application, Job } from './job-types';
 import type { Attempt, CriterionMarkRecord, ItemVersion, TestAssignment, TestFormVersion } from './studio-types';
 import type { CompositeAssessment, HumanReviewRecord, Interview, InterviewPacket } from './review-types';
 import type { Offer, PlacementIntent } from './placement-types';
+import type { CommsMessage } from './comms-types';
+import type { PrivacyRequest, Challenge } from './privacy-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -159,6 +161,24 @@ export interface JnnRepository {
   getIntent(id: string): Promise<PlacementIntent | undefined>;
   saveIntent(i: PlacementIntent): Promise<void>;
   findIntentByApplication(applicationId: string): Promise<PlacementIntent | undefined>;
+
+  // Shared comms outbox, privacy requests, assessment challenges
+  createCommsMessage(m: CommsMessage): Promise<void>;
+  getCommsMessage(id: string): Promise<CommsMessage | undefined>;
+  saveCommsMessage(m: CommsMessage): Promise<void>;
+  findCommsByIdempotencyKey(tenantId: string, key: string): Promise<CommsMessage | undefined>;
+  findCommsByProviderRef(providerRef: string): Promise<CommsMessage | undefined>;
+  listCommsByTenant(tenantId: string): Promise<CommsMessage[]>;
+  createPrivacyRequest(r: PrivacyRequest): Promise<void>;
+  getPrivacyRequest(id: string): Promise<PrivacyRequest | undefined>;
+  savePrivacyRequest(r: PrivacyRequest): Promise<void>;
+  listPrivacyBySubject(subject: string): Promise<PrivacyRequest[]>;
+  listPrivacyByTenant(tenantId: string): Promise<PrivacyRequest[]>;
+  createChallenge(c: Challenge): Promise<void>;
+  getChallenge(id: string): Promise<Challenge | undefined>;
+  saveChallenge(c: Challenge): Promise<void>;
+  listChallengesBySubject(subject: string): Promise<Challenge[]>;
+  listChallengesByTenant(tenantId: string): Promise<Challenge[]>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -400,4 +420,29 @@ export class InMemoryJnnRepository implements JnnRepository {
   getIntent = (id: string): Promise<PlacementIntent | undefined> => this.get(this.intents, id);
   saveIntent = (i: PlacementIntent): Promise<void> => this.put(this.intents, i);
   findIntentByApplication = (applicationId: string): Promise<PlacementIntent | undefined> => this.list(this.intents, (i) => i.applicationId === applicationId).then((xs) => xs[0]);
+
+  private readonly commsMessages = new Map<string, CommsMessage>();
+  private readonly privacyRequests = new Map<string, PrivacyRequest>();
+  private readonly challenges = new Map<string, Challenge>();
+
+  createCommsMessage = (m: CommsMessage): Promise<void> => this.put(this.commsMessages, m);
+  getCommsMessage = (id: string): Promise<CommsMessage | undefined> => this.get(this.commsMessages, id);
+  saveCommsMessage = (m: CommsMessage): Promise<void> => this.put(this.commsMessages, m);
+  findCommsByIdempotencyKey = (tenantId: string, key: string): Promise<CommsMessage | undefined> =>
+    this.list(this.commsMessages, (m) => m.tenantId === tenantId && m.idempotencyKey === key).then((xs) => xs[0]);
+  findCommsByProviderRef = (providerRef: string): Promise<CommsMessage | undefined> =>
+    this.list(this.commsMessages, (m) => m.providerRef === providerRef).then((xs) => xs[0]);
+  listCommsByTenant = (tenantId: string): Promise<CommsMessage[]> => this.list(this.commsMessages, (m) => m.tenantId === tenantId);
+
+  createPrivacyRequest = (r: PrivacyRequest): Promise<void> => this.put(this.privacyRequests, r);
+  getPrivacyRequest = (id: string): Promise<PrivacyRequest | undefined> => this.get(this.privacyRequests, id);
+  savePrivacyRequest = (r: PrivacyRequest): Promise<void> => this.put(this.privacyRequests, r);
+  listPrivacyBySubject = (subject: string): Promise<PrivacyRequest[]> => this.list(this.privacyRequests, (r) => r.subject === subject);
+  listPrivacyByTenant = (tenantId: string): Promise<PrivacyRequest[]> => this.list(this.privacyRequests, (r) => r.tenantId === tenantId);
+
+  createChallenge = (c: Challenge): Promise<void> => this.put(this.challenges, c);
+  getChallenge = (id: string): Promise<Challenge | undefined> => this.get(this.challenges, id);
+  saveChallenge = (c: Challenge): Promise<void> => this.put(this.challenges, c);
+  listChallengesBySubject = (subject: string): Promise<Challenge[]> => this.list(this.challenges, (c) => c.subject === subject);
+  listChallengesByTenant = (tenantId: string): Promise<Challenge[]> => this.list(this.challenges, (c) => c.tenantId === tenantId);
 }

@@ -9,7 +9,7 @@ import {
   sandboxSharedIdentity,
   type SharedIdentityPort,
 } from './identity';
-import { firstPartyOnlyJobBoard, manualEmployerHandoff, type EmployerHandoffPort, type JobBoardPort } from './ports';
+import { firstPartyOnlyJobBoard, manualEmployerHandoff, notConnectedComms, type CommsPort, type EmployerHandoffPort, type JobBoardPort } from './ports';
 
 /**
  * Everything the JNN-R app depends on, injected so tests can swap in fakes (the same pattern
@@ -25,6 +25,7 @@ export interface JnnDeps {
   sharedIdentity: SharedIdentityPort;
   jobBoard: JobBoardPort;
   employerHandoff: EmployerHandoffPort;
+  comms: CommsPort;
 }
 
 /**
@@ -48,6 +49,7 @@ export function createDefaultDeps(env: NodeJS.ProcessEnv, overrides: Partial<Jnn
     sharedIdentity: overrides.sharedIdentity ?? notConnectedSharedIdentity,
     jobBoard: overrides.jobBoard ?? firstPartyOnlyJobBoard,
     employerHandoff: overrides.employerHandoff ?? manualEmployerHandoff,
+    comms: overrides.comms ?? notConnectedComms,
   };
 }
 

@@ -255,3 +255,37 @@ export const readinessSchema = z
 export const confirmStartSchema = z.object({ effectiveDate: text(40) }).strict();
 
 export const assignmentTransitionSchema = z.object({ to: z.enum(['END', 'AVAILABLE_FOR_REDEPLOY']) }).strict();
+
+// ---- R34: shared comms gateway; privacy/DSAR; assessment challenges ----
+
+const COMMS_PURPOSE = [
+  'ACCOUNT_VERIFICATION', 'ACCOUNT_RECOVERY', 'APPLICATION_RECEIPT', 'TEST_INVITE', 'TEST_REMINDER',
+  'INTERVIEW_INVITE', 'APPROVED_OUTCOME', 'OFFER_NOTICE', 'PLACEMENT_STATUS', 'SERVICE_SUPPORT', 'JOB_ALERT_MARKETING',
+] as const;
+const COMMS_CHANNEL = ['EMAIL', 'SMS', 'IN_APP', 'WHATSAPP_BUSINESS'] as const;
+
+export const sendCommsSchema = z
+  .object({
+    recipientRef: idText,
+    threadId: idText,
+    subjectRef: idText,
+    purpose: z.enum(COMMS_PURPOSE),
+    channel: z.enum(COMMS_CHANNEL),
+    templateId: idText,
+    templateVersion: idText,
+    eventId: idText,
+    idempotencyKey: idText,
+    policyRef: idText,
+    deliveryDeadline: isoDateTime,
+  })
+  .strict();
+
+export const commsReceiptSchema = z.object({ status: z.enum(['delivered', 'failed']) }).strict();
+
+export const privacyRequestSchema = z.object({ type: z.enum(['ACCESS', 'ERASURE']) }).strict();
+export const privacyResolveSchema = z
+  .object({ legalHold: z.boolean(), scope: text(500), note: text(1000) })
+  .strict();
+
+export const raiseChallengeSchema = z.object({ criterionRef: text(128), detail: text(2000) }).strict();
+export const reviewChallengeSchema = z.object({ note: text(1000) }).strict();
