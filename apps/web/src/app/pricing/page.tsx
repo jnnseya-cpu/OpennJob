@@ -70,6 +70,13 @@ export default function PricingPage() {
         OpennJob is an early build — no job or interview is guaranteed. It prepares applications and, where you allow it, sends them;
         you remain responsible for what is submitted in your name. See <Link href="/how-it-works/">How it works</Link> for the detail.
       </p>
+
+      <h3>Employers</h3>
+      <p>
+        Hiring? Employers pay per job post, not per month. Buy a package of posts and use them when you need them — each post
+        goes live on the board for 30 days and is matched to candidates. New employers get one free post to try it. See{' '}
+        <Link href="/employers/">For employers</Link> for the packages and to create an employer account.
+      </p>
     </article>
   );
 }

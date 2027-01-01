@@ -112,11 +112,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The admin area is a separate realm: no user header/tabs and no user sign-in guard. It signs in
   // with its own admin account (see /admin) and manages its own state.
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/');
+  // The employer area is its own realm too (employers have their own accounts and token): no candidate
+  // header, tabs or sign-in guard — it manages its own chrome and sign-in under /employers.
+  const isEmployer = pathname === '/employers' || pathname.startsWith('/employers/');
   useEffect(() => {
-    if (signedIn === undefined || isLink || isAdmin) return;
+    if (signedIn === undefined || isLink || isAdmin || isEmployer) return;
     if (!signedIn && !isPublic && !isLanding) router.replace(takeNextPath() ?? '/signin/');
     else if (signedIn && (isPublic || isLanding)) router.replace(takeNextPath() ?? '/dashboard/');
-  }, [signedIn, isPublic, isLink, isLanding, isAdmin, pathname, router]);
+  }, [signedIn, isPublic, isLink, isLanding, isAdmin, isEmployer, pathname, router]);
 
   const refreshWaiting = useCallback(() => {
     if (!isSignedIn()) return;
@@ -190,8 +193,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     [mode, pack, threshold, agentMessage, waiting, unread, refreshWaiting],
   );
 
-  // The admin area renders standalone, with its own chrome and sign-in — never the user shell.
-  if (isAdmin) return <>{children}</>;
+  // The admin and employer areas render standalone, with their own chrome and sign-in — never the user shell.
+  if (isAdmin || isEmployer) return <>{children}</>;
 
   if (isLanding && signedIn === false) return <AppContext.Provider value={state}>{children}</AppContext.Provider>;
 
