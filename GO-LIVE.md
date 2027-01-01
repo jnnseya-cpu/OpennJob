@@ -209,9 +209,19 @@ is user-scoped and behind the flag (routes 404 when off).
       only, explicit assumptions, never negotiates), candidate-entered employer watchlist
       (no scraping), dashboard panels and a formula-injection-safe CSV export.
       `career-diagnostics.test.ts`, `career-offers.test.ts`, `career-export.test.ts`
-- [x] All new tables (migrations 011–013) in both repositories with the contract running
+- [x] Outcome feedback with a candidate-stated provenance label
+      (`explicit_feedback|candidate_observation|ai_hypothesis|unknown`) — a cause is shown
+      as fact only for explicit employer feedback, silence is never a rejection.
+      `career-diagnostics.test.ts`, `career.test.ts`
+- [x] A downloadable application pack per opportunity (selectable text + CV/cover-letter
+      PDFs, a path-safe name and a content hash; user-scoped, no cross-user download).
+      `career-pack.test.ts`, `career.test.ts`
+- [x] All new tables (migrations 011–014) in both repositories with the contract running
       against each; account export and deletion extended; every route in
       `isolation.test.ts` with cross-user and export-leak checks.
+- [x] **Run against real PostgreSQL** (`npm run test:pg`, PostgreSQL 16): 1428 passed, 0
+      skipped. A browser end-to-end journey (`apps/web/test/e2e/campaign.spec.ts`) drives
+      the built site + API with the flag on, and captures landing + campaign screenshots.
 
 ## Not done
 
@@ -219,13 +229,6 @@ Every item here is open. None has a workaround in the code.
 
 ### The product is not complete
 
-- [ ] **The OpennJob campaign layer has not been run on real PostgreSQL or in a browser.**
-      The campaign's Postgres repository parity and isolation are implemented and covered
-      by the contract/isolation suites, but the Postgres arm is skipped without a
-      `DATABASE_URL` (JH-T09) and no Playwright journey exercises the campaign page yet
-      (JH-T48). Run `npm run test:pg` and a campaign e2e walkthrough before relying on it.
-      A downloadable multi-asset application pack (JH-T27) and per-outcome feedback
-      classification (JH-T39) are deferred; see `docs/OPENNJOB-CAMPAIGN-TRACEABILITY.md`.
 - [ ] **The web app is not deployed** and has never been used by a real person or on a
       real phone (only headless Chromium at a phone-sized viewport). No accessibility
       audit. No content-security policy is set for it. The production API must list the
