@@ -190,6 +190,46 @@ describe('career campaign foundation', () => {
     expect(done.status).toBe('done');
   });
 
+  it('JH-15: records offers and compares gross annual equivalents with explicit assumptions', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    await t.api.post('/career/offers').send({ employer: 'Example Perm (fictional)', role: 'HCA', amount: 25000, currency: 'GBP', period: 'year' }).expect(201);
+    await t.api.post('/career/offers').send({ employer: 'Example Contract (fictional)', role: 'Locum', amount: 200, currency: 'GBP', period: 'day' }).expect(201);
+    const res = (await t.api.get('/career/offers').expect(200)).body as { offers: unknown[]; comparison: { comparisons: { grossAnnualEquivalent: number | null; assumptions: string[] }[]; note: string } };
+    expect(res.offers.length).toBe(2);
+    expect(res.comparison.comparisons[0]?.grossAnnualEquivalent).toBe(25000);
+    expect(res.comparison.comparisons[1]?.grossAnnualEquivalent).toBe(200 * 220);
+    expect(res.comparison.comparisons[1]?.assumptions.length).toBeGreaterThan(0);
+    expect(res.comparison.note).toContain('No tax');
+  });
+
+  it('JH-08: keeps a candidate-entered employer watchlist with candidate-recorded signals', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const watch = (await t.api.post('/career/watchlist').send({ employer: 'Example Watch (fictional)', officialUrl: 'https://careers.example.org' }).expect(201)).body;
+    await t.api.post(`/career/watchlist/${watch.id}/signal`).send({ summary: 'Saw a fictional post about hiring soon.', confidence: 'low' }).expect(201);
+    const list = (await t.api.get('/career/watchlist').expect(200)).body as { id: string; signals: unknown[] }[];
+    expect(list.length).toBe(1);
+    expect(list[0]?.signals.length).toBe(1);
+    await t.api.delete(`/career/watchlist/${watch.id}`).expect(204);
+    expect((await t.api.get('/career/watchlist').expect(200)).body.length).toBe(0);
+  });
+
+  it('JH-14: diagnoses the funnel from recorded milestones without inventing causes', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    const app = (await t.api.post('/applications').send({ jobId: 'sample:hca-elderly-care', mode: 'hybrid' }).expect(201)).body as Application;
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', sourceRef: 'https://careers.example.org/hca' }).expect(201)).body.opportunity;
+    const link = (await t.api.post(`/career/opportunities/${opp.id}/pursue`).send({ route: 'platform', applicationId: app.id }).expect(201)).body;
+    await t.api.post(`/career/application-links/${link.id}/milestone`).send({ eventType: 'submission_reported' }).expect(201);
+
+    const d = (await t.api.get('/career/diagnostics').expect(200)).body as { funnels: { windowDays: number | null; applications: number }[]; sampleNote: string };
+    expect(d.funnels.find((f) => f.windowDays === null)?.applications).toBe(1);
+    expect(d.sampleNote).toContain('Small sample');
+  });
+
   it('JH-13: the interview room assembles a prep pack from the linked vacancy and confirmed evidence', async () => {
     await appWithCareer();
     await t.api.post('/jobs/refresh').expect(200);

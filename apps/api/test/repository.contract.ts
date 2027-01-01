@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EmailTakenError, SYSTEM_USER_ID, createSampleSource } from '@opennjob/core';
 import type { Application, DomainEvent, Job, Notification, NotificationDelivery, Passport, Profile, Repository, UsageMeter, UsageRecord, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord } from '@opennjob/core';
 
 /**
  * THE REPOSITORY CONTRACT. One suite, run against every implementation of Repository
@@ -850,15 +850,67 @@ export function repositoryContract(name: string, make: () => Promise<ContractBac
         expect(await repo.getTask(b, `${a}-task1`)).toBeUndefined();
       });
 
+      it('round-trips an encrypted offer and scopes by user', async () => {
+        const offer: CareerOffer = {
+          id: `${a}-offer1`,
+          userId: a,
+          employer: 'Example Offer Co (fictional)',
+          role: 'HCA (fictional)',
+          amount: 25000,
+          currency: 'GBP',
+          period: 'year',
+          status: 'received',
+          notes: 'A fictional offer.',
+          valuesStated: true,
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveOffer(offer);
+        expect(await repo.getOffer(a, `${a}-offer1`)).toEqual(offer);
+        expect((await repo.listOffers(a)).length).toBe(1);
+        expect(await repo.getOffer(b, `${a}-offer1`)).toBeUndefined();
+        await repo.deleteOffer(a, `${a}-offer1`);
+        expect(await repo.getOffer(a, `${a}-offer1`)).toBeUndefined();
+      });
+
+      it('round-trips a watchlist entry with candidate-entered signals, scoped by user', async () => {
+        await repo.saveCampaign(campaign(`${a}-camp`, a));
+        const watch: EmployerWatch = {
+          id: `${a}-watch1`,
+          userId: a,
+          campaignId: `${a}-camp`,
+          employer: 'Example Watch Co (fictional)',
+          officialUrl: 'https://careers.example.org',
+          status: 'watching',
+          notes: 'A fictional watch.',
+          createdAt: NOW,
+          updatedAt: NOW,
+        };
+        await repo.saveWatch(watch);
+        expect(await repo.getWatch(a, `${a}-watch1`)).toEqual(watch);
+        const signal: EmployerSignal = { id: `${a}-sig1`, userId: a, watchId: `${a}-watch1`, summary: 'Saw a fictional hiring post.', observedAt: NOW, confidence: 'low', createdAt: NOW };
+        await repo.saveSignal(signal);
+        expect(await repo.listSignals(a, `${a}-watch1`)).toEqual([signal]);
+        expect(await repo.getWatch(b, `${a}-watch1`)).toBeUndefined();
+        await repo.deleteWatch(a, `${a}-watch1`);
+        expect(await repo.getWatch(a, `${a}-watch1`)).toBeUndefined();
+        expect((await repo.listSignals(a, `${a}-watch1`)).length).toBe(0);
+      });
+
       it('deleteCareerDataForUser removes only that user’s career data', async () => {
         await repo.saveCampaign(campaign(`${a}-camp`, a));
         await repo.saveCampaign(campaign(`${b}-camp`, b));
         await repo.saveContact({ id: `${a}-c`, userId: a, name: 'Z', relationshipType: 'other', confidence: 'unknown', replyState: 'none', opportunityIds: [], followUpCount: 0, createdAt: NOW, updatedAt: NOW });
         await repo.saveTask({ id: `${a}-t`, userId: a, type: 'prep', dueAt: NOW, timezone: 'Europe/London', sequenceIndex: 0, status: 'pending', reason: 'r', createdAt: NOW, updatedAt: NOW });
+        await repo.saveOffer({ id: `${a}-o`, userId: a, employer: 'E', role: 'R', status: 'received', valuesStated: true, createdAt: NOW, updatedAt: NOW });
+        await repo.saveWatch({ id: `${a}-w`, userId: a, campaignId: `${a}-camp`, employer: 'E', status: 'watching', createdAt: NOW, updatedAt: NOW });
+        await repo.saveSignal({ id: `${a}-s`, userId: a, watchId: `${a}-w`, summary: 's', observedAt: NOW, confidence: 'low', createdAt: NOW });
         await repo.deleteCareerDataForUser(a);
         expect(await repo.getActiveCampaign(a)).toBeUndefined();
         expect((await repo.listContacts(a)).length).toBe(0);
         expect((await repo.listTasks(a)).length).toBe(0);
+        expect((await repo.listOffers(a)).length).toBe(0);
+        expect((await repo.listWatches(a)).length).toBe(0);
         expect((await repo.getActiveCampaign(b))?.id).toBe(`${b}-camp`);
       });
     });

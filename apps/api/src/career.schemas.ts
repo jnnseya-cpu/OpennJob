@@ -150,6 +150,57 @@ export type DraftMessageInput = z.infer<typeof draftMessageSchema>;
 export const taskStatusSchema = z.object({ status: z.enum(['done', 'cancelled', 'snoozed']) }).strict();
 export type TaskStatusInput = z.infer<typeof taskStatusSchema>;
 
+export const createOfferSchema = z
+  .object({
+    applicationLinkId: optText(64),
+    employer: text(300),
+    role: text(300),
+    amount: z.number().min(0).max(100_000_000).optional(),
+    currency: optText(8),
+    period: z.enum(['year', 'day', 'hour']).optional(),
+    billableDaysPerYear: z.number().int().min(1).max(366).optional(),
+    hoursPerDay: z.number().min(0.5).max(24).optional(),
+    employmentType: optText(60),
+    startDate: isoTimestamp.optional(),
+    expiresAt: isoTimestamp.optional(),
+    notes: optText(5_000),
+    valuesStated: z.boolean().optional(),
+  })
+  .strict();
+export type CreateOfferInput = z.infer<typeof createOfferSchema>;
+
+export const updateOfferSchema = z
+  .object({
+    status: z.enum(['received', 'accepted', 'declined', 'withdrawn', 'expired']).optional(),
+    amount: z.number().min(0).max(100_000_000).optional(),
+    currency: optText(8),
+    period: z.enum(['year', 'day', 'hour']).optional(),
+    billableDaysPerYear: z.number().int().min(1).max(366).optional(),
+    hoursPerDay: z.number().min(0.5).max(24).optional(),
+    notes: optText(5_000),
+  })
+  .strict();
+export type UpdateOfferInput = z.infer<typeof updateOfferSchema>;
+
+export const createWatchSchema = z
+  .object({
+    employer: text(300),
+    officialUrl: optText(500),
+    notes: optText(5_000),
+  })
+  .strict();
+export type CreateWatchInput = z.infer<typeof createWatchSchema>;
+
+export const createSignalSchema = z
+  .object({
+    summary: text(2_000),
+    sourceRef: optText(2_000),
+    observedAt: isoTimestamp.optional(),
+    confidence: z.enum(['low', 'medium', 'high']).optional(),
+  })
+  .strict();
+export type CreateSignalInput = z.infer<typeof createSignalSchema>;
+
 export const milestoneSchema = z
   .object({
     eventType: z.enum(MILESTONE_TYPES as unknown as [string, ...string[]]),

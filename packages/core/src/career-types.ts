@@ -338,6 +338,68 @@ export interface CampaignTask {
   updatedAt: string;
 }
 
+// ----- JH-15 offers -----
+
+export const OFFER_STATUSES = ['received', 'accepted', 'declined', 'withdrawn', 'expired'] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+export const PAY_PERIODS = ['year', 'day', 'hour'] as const;
+export type PayPeriodKind = (typeof PAY_PERIODS)[number];
+
+export interface CareerOffer {
+  id: string;
+  userId: string;
+  applicationLinkId?: string;
+  employer: string;
+  role: string;
+  amount?: number;
+  currency?: string;
+  period?: PayPeriodKind;
+  /** Editable assumptions for a day/hour rate's annual equivalent. */
+  billableDaysPerYear?: number;
+  hoursPerDay?: number;
+  employmentType?: string;
+  startDate?: string;
+  expiresAt?: string;
+  status: OfferStatus;
+  /** Candidate free-text notes; encrypted at rest. */
+  notes?: string;
+  /** Whether the recorded values are stated by the employer (true) or the candidate's estimate. */
+  valuesStated: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ----- JH-08 employer watchlist (candidate-entered; no automated scraping) -----
+
+export const WATCH_STATUSES = ['watching', 'paused', 'archived'] as const;
+export type WatchStatus = (typeof WATCH_STATUSES)[number];
+
+export interface EmployerWatch {
+  id: string;
+  userId: string;
+  campaignId: string;
+  employer: string;
+  /** An official careers URL the candidate supplied. Never auto-fetched without a source check. */
+  officialUrl?: string;
+  status: WatchStatus;
+  notes?: string;
+  lastCheckedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmployerSignal {
+  id: string;
+  userId: string;
+  watchId: string;
+  /** Candidate-recorded observation only (e.g. "saw a LinkedIn post about hiring"). */
+  summary: string;
+  sourceRef?: string;
+  observedAt: string;
+  confidence: 'low' | 'medium' | 'high';
+  createdAt: string;
+}
+
 // ----- JH-06 candidate opportunity qualification (two distinct scores) -----
 
 /** The seven campaign-priority components and their default weights (sum 100). Versioned. */

@@ -7,6 +7,9 @@ import {
   createCampaignSchema,
   createClaimSchema,
   createContactSchema,
+  createOfferSchema,
+  createSignalSchema,
+  createWatchSchema,
   draftMessageSchema,
   milestoneSchema,
   pursueSchema,
@@ -15,12 +18,16 @@ import {
   updateCampaignSchema,
   updateClaimSchema,
   updateContactSchema,
+  updateOfferSchema,
 } from './career.schemas';
 import type {
   CaptureOpportunityInput,
   CreateCampaignInput,
   CreateClaimInput,
   CreateContactInput,
+  CreateOfferInput,
+  CreateSignalInput,
+  CreateWatchInput,
   DraftMessageInput,
   MilestoneInput,
   PursueInput,
@@ -29,6 +36,7 @@ import type {
   UpdateCampaignInput,
   UpdateClaimInput,
   UpdateContactInput,
+  UpdateOfferInput,
 } from './career.schemas';
 
 /**
@@ -192,5 +200,58 @@ export class CareerController {
   @Get('plan')
   plan(@CurrentUser() userId: string) {
     return this.service.plan(userId);
+  }
+
+  // JH-14 outcome diagnosis
+  @Get('diagnostics')
+  diagnostics(@CurrentUser() userId: string) {
+    return this.service.diagnostics(userId);
+  }
+
+  // JH-15 offers
+  @Get('offers')
+  offers(@CurrentUser() userId: string) {
+    return this.service.listOffers(userId);
+  }
+
+  @Post('offers')
+  @HttpCode(201)
+  createOffer(@CurrentUser() userId: string, @Body(new ZodPipe(createOfferSchema)) body: CreateOfferInput) {
+    return this.service.createOffer(userId, body);
+  }
+
+  @Put('offers/:id')
+  updateOffer(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(updateOfferSchema)) body: UpdateOfferInput) {
+    return this.service.updateOffer(userId, id, body);
+  }
+
+  @Delete('offers/:id')
+  @HttpCode(204)
+  deleteOffer(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.deleteOffer(userId, id);
+  }
+
+  // JH-08 employer watchlist (candidate-entered)
+  @Get('watchlist')
+  watchlist(@CurrentUser() userId: string) {
+    return this.service.listWatches(userId);
+  }
+
+  @Post('watchlist')
+  @HttpCode(201)
+  createWatch(@CurrentUser() userId: string, @Body(new ZodPipe(createWatchSchema)) body: CreateWatchInput) {
+    return this.service.createWatch(userId, body);
+  }
+
+  @Delete('watchlist/:id')
+  @HttpCode(204)
+  deleteWatch(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.deleteWatch(userId, id);
+  }
+
+  @Post('watchlist/:id/signal')
+  @HttpCode(201)
+  addSignal(@CurrentUser() userId: string, @Param('id') id: string, @Body(new ZodPipe(createSignalSchema)) body: CreateSignalInput) {
+    return this.service.addSignal(userId, id, body);
   }
 }

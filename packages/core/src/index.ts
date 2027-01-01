@@ -40,3 +40,6 @@ export * from './career-positioning';
 export * from './career-studio';
 export * from './career-planner';
 export * from './career-interview';
+export * from './career-diagnostics';
+export * from './career-offers';
+export * from './career-export';

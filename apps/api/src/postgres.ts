@@ -2,7 +2,7 @@ import { Pool } from 'pg';
 import type { PoolConfig } from 'pg';
 import { EmailTakenError, SYSTEM_USER_ID, dedupeKey } from '@opennjob/core';
 import type { Admin, Application, AuthToken, CreditEntry, DomainEvent, Job, Notification, NotificationDelivery, NotificationPreferences, Passport, Profile, Repository, ScreeningAnswers, StandingAuthorisation, UsageMeter, UsageRecord, UsageTotals, User } from '@opennjob/core';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord, OpportunitySnapshot } from '@opennjob/core';
 import type { FieldCipher } from './crypto';
 import { PlaintextCipher } from './crypto';
 
@@ -784,8 +784,123 @@ export class PostgresRepository implements Repository {
     );
   }
 
+  // ----- JH-15 offers -----
+  private offerOf(r: Row): CareerOffer {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<CareerOffer>({
+      id,
+      userId,
+      applicationLinkId: r.application_link_id as string | null,
+      employer: this.cipher.decrypt(r.employer_enc as string, `career.offer.employer:${userId}:${id}`),
+      role: this.cipher.decrypt(r.role_enc as string, `career.offer.role:${userId}:${id}`),
+      amount: r.amount === null ? undefined : Number(r.amount),
+      currency: r.currency as string | null,
+      period: r.period as CareerOffer['period'],
+      billableDaysPerYear: r.billable_days_per_year === null ? undefined : Number(r.billable_days_per_year),
+      hoursPerDay: r.hours_per_day === null ? undefined : Number(r.hours_per_day),
+      employmentType: r.employment_type as string | null,
+      startDate: r.start_date ? iso(r.start_date) : undefined,
+      expiresAt: r.expires_at ? iso(r.expires_at) : undefined,
+      status: r.status as CareerOffer['status'],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.offer.notes:${userId}:${id}`) : undefined,
+      valuesStated: Boolean(r.values_stated),
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listOffers(userId: string): Promise<CareerOffer[]> {
+    const { rows } = await this.db.query('SELECT * FROM career_offers WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.offerOf(r));
+  }
+  async getOffer(userId: string, id: string): Promise<CareerOffer | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM career_offers WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.offerOf(rows[0]) : undefined;
+  }
+  async saveOffer(o: CareerOffer): Promise<void> {
+    await this.db.query(
+      `INSERT INTO career_offers (id, user_id, application_link_id, employer_enc, role_enc, amount, currency, period, billable_days_per_year, hours_per_day, employment_type, start_date, expires_at, status, notes_enc, values_stated, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ON CONFLICT (id) DO UPDATE SET application_link_id=EXCLUDED.application_link_id, employer_enc=EXCLUDED.employer_enc, role_enc=EXCLUDED.role_enc, amount=EXCLUDED.amount, currency=EXCLUDED.currency, period=EXCLUDED.period, billable_days_per_year=EXCLUDED.billable_days_per_year, hours_per_day=EXCLUDED.hours_per_day, employment_type=EXCLUDED.employment_type, start_date=EXCLUDED.start_date, expires_at=EXCLUDED.expires_at, status=EXCLUDED.status, notes_enc=EXCLUDED.notes_enc, values_stated=EXCLUDED.values_stated, updated_at=EXCLUDED.updated_at`,
+      [
+        o.id, o.userId, o.applicationLinkId ?? null, this.cipher.encrypt(o.employer, `career.offer.employer:${o.userId}:${o.id}`), this.cipher.encrypt(o.role, `career.offer.role:${o.userId}:${o.id}`),
+        o.amount ?? null, o.currency ?? null, o.period ?? null, o.billableDaysPerYear ?? null, o.hoursPerDay ?? null, o.employmentType ?? null, o.startDate ?? null, o.expiresAt ?? null,
+        o.status, o.notes ? this.cipher.encrypt(o.notes, `career.offer.notes:${o.userId}:${o.id}`) : null, o.valuesStated, o.createdAt, o.updatedAt,
+      ],
+    );
+  }
+  async deleteOffer(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM career_offers WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+
+  // ----- JH-08 employer watchlist -----
+  private watchOf(r: Row): EmployerWatch {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<EmployerWatch>({
+      id,
+      userId,
+      campaignId: r.campaign_id as string,
+      employer: this.cipher.decrypt(r.employer_enc as string, `career.watch.employer:${userId}:${id}`),
+      officialUrl: r.official_url as string | null,
+      status: r.status as EmployerWatch['status'],
+      notes: r.notes_enc ? this.cipher.decrypt(r.notes_enc as string, `career.watch.notes:${userId}:${id}`) : undefined,
+      lastCheckedAt: r.last_checked_at ? iso(r.last_checked_at) : undefined,
+      createdAt: iso(r.created_at),
+      updatedAt: iso(r.updated_at),
+    });
+  }
+  async listWatches(userId: string): Promise<EmployerWatch[]> {
+    const { rows } = await this.db.query('SELECT * FROM employer_watchlist WHERE user_id = $1 ORDER BY created_at ASC', [userId]);
+    return rows.map((r) => this.watchOf(r));
+  }
+  async getWatch(userId: string, id: string): Promise<EmployerWatch | undefined> {
+    const { rows } = await this.db.query('SELECT * FROM employer_watchlist WHERE user_id = $1 AND id = $2 LIMIT 1', [userId, id]);
+    return rows[0] ? this.watchOf(rows[0]) : undefined;
+  }
+  async saveWatch(w: EmployerWatch): Promise<void> {
+    await this.db.query(
+      `INSERT INTO employer_watchlist (id, user_id, campaign_id, employer_enc, official_url, status, notes_enc, last_checked_at, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (id) DO UPDATE SET employer_enc=EXCLUDED.employer_enc, official_url=EXCLUDED.official_url, status=EXCLUDED.status, notes_enc=EXCLUDED.notes_enc, last_checked_at=EXCLUDED.last_checked_at, updated_at=EXCLUDED.updated_at`,
+      [w.id, w.userId, w.campaignId, this.cipher.encrypt(w.employer, `career.watch.employer:${w.userId}:${w.id}`), w.officialUrl ?? null, w.status, w.notes ? this.cipher.encrypt(w.notes, `career.watch.notes:${w.userId}:${w.id}`) : null, w.lastCheckedAt ?? null, w.createdAt, w.updatedAt],
+    );
+  }
+  async deleteWatch(userId: string, id: string): Promise<void> {
+    await this.db.query('DELETE FROM employer_watchlist WHERE user_id = $1 AND id = $2', [userId, id]);
+  }
+  private signalOf(r: Row): EmployerSignal {
+    const userId = r.user_id as string;
+    const id = r.id as string;
+    return present<EmployerSignal>({
+      id,
+      userId,
+      watchId: r.watch_id as string,
+      summary: this.cipher.decrypt(r.summary_enc as string, `career.signal:${userId}:${id}`),
+      sourceRef: r.source_ref as string | null,
+      observedAt: iso(r.observed_at),
+      confidence: r.confidence as EmployerSignal['confidence'],
+      createdAt: iso(r.created_at),
+    });
+  }
+  async listSignals(userId: string, watchId: string): Promise<EmployerSignal[]> {
+    const { rows } = await this.db.query('SELECT * FROM employer_signals WHERE user_id = $1 AND watch_id = $2 ORDER BY observed_at ASC', [userId, watchId]);
+    return rows.map((r) => this.signalOf(r));
+  }
+  async saveSignal(s: EmployerSignal): Promise<void> {
+    await this.db.query(
+      `INSERT INTO employer_signals (id, user_id, watch_id, summary_enc, source_ref, observed_at, confidence, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (id) DO UPDATE SET summary_enc=EXCLUDED.summary_enc, source_ref=EXCLUDED.source_ref, observed_at=EXCLUDED.observed_at, confidence=EXCLUDED.confidence`,
+      [s.id, s.userId, s.watchId, this.cipher.encrypt(s.summary, `career.signal:${s.userId}:${s.id}`), s.sourceRef ?? null, s.observedAt, s.confidence, s.createdAt],
+    );
+  }
+
   async deleteCareerDataForUser(userId: string): Promise<void> {
     // Child-to-parent order; the users FK also cascades, but explicit deletion keeps parity with InMemory.
+    await this.db.query('DELETE FROM employer_signals WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM employer_watchlist WHERE user_id = $1', [userId]);
+    await this.db.query('DELETE FROM career_offers WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM career_tasks WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM career_contacts WHERE user_id = $1', [userId]);
     await this.db.query('DELETE FROM campaign_milestones WHERE user_id = $1', [userId]);

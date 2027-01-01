@@ -6,7 +6,9 @@ import {
   addWorkingDays,
   buildPositioning,
   canonicalOpportunityKey,
+  compareOffers,
   deriveFreshness,
+  diagnoseCampaign,
   documentAlignment,
   duplicateRelation,
   interviewPrep,
@@ -24,6 +26,9 @@ import type {
   CampaignMilestone,
   CampaignTask,
   CareerContact,
+  CareerOffer,
+  EmployerSignal,
+  EmployerWatch,
   ComponentAssessment,
   CvRevision,
   EvidenceClaim,
@@ -46,12 +51,16 @@ import type {
   CreateCampaignInput,
   CreateClaimInput,
   CreateContactInput,
+  CreateOfferInput,
+  CreateSignalInput,
+  CreateWatchInput,
   MilestoneInput,
   PursueInput,
   SaveRevisionInput,
   UpdateCampaignInput,
   UpdateClaimInput,
   UpdateContactInput,
+  UpdateOfferInput,
 } from './career.schemas';
 
 /** Milestone types a candidate may self-report. A canonical receipt is recorded by the platform, not here. */
@@ -719,6 +728,148 @@ export class CareerService {
     return { opportunityId: opp.id, jobId: opp.jobId, applicationId: link?.applicationId ?? null, alignment: documentAlignment(match), intelligence };
   }
 
+  // ----- JH-14 outcome intelligence (deterministic; computed from the candidate's own data) ---
+
+  async diagnostics(userId: string) {
+    this.ensureEnabled();
+    const links = await this.deps.repository.listApplicationLinks(userId);
+    const events = await Promise.all(links.map(async (l) => {
+      const milestones = await this.deps.repository.listMilestones(userId, l.id);
+      const submitted = milestones.find((m) => m.eventType === 'submission_reported');
+      return {
+        linkId: l.id,
+        route: l.routeType,
+        submittedAt: submitted?.occurredAt ?? l.createdAt,
+        milestones: milestones.map((m) => ({ eventType: m.eventType, occurredAt: m.occurredAt })),
+      };
+    }));
+    return diagnoseCampaign(events, this.now());
+  }
+
+  // ----- JH-15 offers (candidate-recorded; deterministic comparison; never negotiates/commits) --
+
+  async listOffers(userId: string): Promise<{ offers: CareerOffer[]; comparison: ReturnType<typeof compareOffers> }> {
+    this.ensureEnabled();
+    const offers = await this.deps.repository.listOffers(userId);
+    const comparable = offers
+      .filter((o) => o.amount !== undefined && o.currency && o.period)
+      .map((o) => ({ offerId: o.id, employer: o.employer, amount: o.amount as number, currency: o.currency as string, period: o.period as 'year' | 'day' | 'hour', billableDaysPerYear: o.billableDaysPerYear, hoursPerDay: o.hoursPerDay }));
+    return { offers, comparison: compareOffers(comparable) };
+  }
+
+  async createOffer(userId: string, input: CreateOfferInput): Promise<CareerOffer> {
+    this.ensureEnabled();
+    if (input.applicationLinkId) {
+      const link = await this.deps.repository.getApplicationLink(userId, input.applicationLinkId);
+      if (!link) throw new BadRequestException('Unknown application link');
+    }
+    const now = this.now();
+    const offer: CareerOffer = {
+      id: this.deps.newId(),
+      userId,
+      applicationLinkId: input.applicationLinkId,
+      employer: input.employer,
+      role: input.role,
+      amount: input.amount,
+      currency: input.currency,
+      period: input.period,
+      billableDaysPerYear: input.billableDaysPerYear,
+      hoursPerDay: input.hoursPerDay,
+      employmentType: input.employmentType,
+      startDate: input.startDate,
+      expiresAt: input.expiresAt,
+      status: 'received',
+      notes: input.notes,
+      valuesStated: input.valuesStated ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.deps.repository.saveOffer(offer);
+    await this.emit(userId, 'career.offer_recorded', { status: offer.status });
+    return offer;
+  }
+
+  async updateOffer(userId: string, id: string, input: UpdateOfferInput): Promise<CareerOffer> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getOffer(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    const next: CareerOffer = {
+      ...existing,
+      ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(input.amount !== undefined ? { amount: input.amount } : {}),
+      ...(input.currency !== undefined ? { currency: input.currency } : {}),
+      ...(input.period !== undefined ? { period: input.period } : {}),
+      ...(input.billableDaysPerYear !== undefined ? { billableDaysPerYear: input.billableDaysPerYear } : {}),
+      ...(input.hoursPerDay !== undefined ? { hoursPerDay: input.hoursPerDay } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      updatedAt: this.now(),
+    };
+    await this.deps.repository.saveOffer(next);
+    return next;
+  }
+
+  async deleteOffer(userId: string, id: string): Promise<void> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getOffer(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    await this.deps.repository.deleteOffer(userId, id);
+  }
+
+  // ----- JH-08 employer watchlist (candidate-entered; NO automated scraping) -------------------
+
+  async listWatches(userId: string): Promise<(EmployerWatch & { signals: EmployerSignal[] })[]> {
+    this.ensureEnabled();
+    const watches = await this.deps.repository.listWatches(userId);
+    return Promise.all(watches.map(async (w) => ({ ...w, signals: await this.deps.repository.listSignals(userId, w.id) })));
+  }
+
+  async createWatch(userId: string, input: CreateWatchInput): Promise<EmployerWatch> {
+    this.ensureEnabled();
+    const campaign = await this.deps.repository.getActiveCampaign(userId);
+    if (!campaign) throw new BadRequestException('Start a campaign first');
+    const now = this.now();
+    const watch: EmployerWatch = {
+      id: this.deps.newId(),
+      userId,
+      campaignId: campaign.id,
+      employer: input.employer,
+      officialUrl: input.officialUrl,
+      status: 'watching',
+      notes: input.notes,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.deps.repository.saveWatch(watch);
+    await this.emit(userId, 'career.watch_added', {});
+    return watch;
+  }
+
+  async deleteWatch(userId: string, id: string): Promise<void> {
+    this.ensureEnabled();
+    const existing = await this.deps.repository.getWatch(userId, id);
+    if (!existing) throw new NotFoundException('Not found');
+    await this.deps.repository.deleteWatch(userId, id);
+  }
+
+  async addSignal(userId: string, watchId: string, input: CreateSignalInput): Promise<EmployerSignal> {
+    this.ensureEnabled();
+    const watch = await this.deps.repository.getWatch(userId, watchId);
+    if (!watch) throw new NotFoundException('Not found');
+    const signal: EmployerSignal = {
+      id: this.deps.newId(),
+      userId,
+      watchId,
+      summary: input.summary,
+      sourceRef: input.sourceRef,
+      observedAt: input.observedAt ?? this.now(),
+      confidence: input.confidence ?? 'low',
+      createdAt: this.now(),
+    };
+    await this.deps.repository.saveSignal(signal);
+    await this.deps.repository.saveWatch({ ...watch, lastCheckedAt: this.now(), updatedAt: this.now() });
+    return signal;
+  }
+
   // ----- JH-17 export (account export calls this; deletion is via repository.deleteUser) ----
 
   async exportData(userId: string) {
@@ -729,11 +880,14 @@ export class CareerService {
       this.deps.repository.listOpportunities(userId),
       this.deps.repository.listApplicationLinks(userId),
     ]);
-    const [milestones, contacts, tasks] = await Promise.all([
+    const [milestones, contacts, tasks, offers, watches] = await Promise.all([
       this.deps.repository.listMilestones(userId),
       this.deps.repository.listContacts(userId),
       this.deps.repository.listTasks(userId),
+      this.deps.repository.listOffers(userId),
+      this.deps.repository.listWatches(userId),
     ]);
-    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks };
+    const watchlist = await Promise.all(watches.map(async (w) => ({ ...w, signals: await this.deps.repository.listSignals(userId, w.id) })));
+    return { campaigns, cvRevisions: revisions, evidenceClaims: claims, opportunities, applicationLinks: links, milestones, contacts, tasks, offers, watchlist };
   }
 }

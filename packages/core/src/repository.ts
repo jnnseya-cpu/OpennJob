@@ -2,7 +2,7 @@ import type { Admin, Application, DomainEvent, Job, Notification, NotificationDe
 import type { NotificationPreferences } from './notifications';
 import type { CreditEntry } from './billing';
 import { balanceOf } from './billing';
-import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CvRevision, EvidenceClaim, OpportunityRecord } from './career-types';
+import type { ApplicationLink, Campaign, CampaignMilestone, CampaignTask, CareerContact, CareerOffer, CvRevision, EmployerSignal, EmployerWatch, EvidenceClaim, OpportunityRecord } from './career-types';
 
 /** Thrown by createUser when the email address already has an account. */
 export class EmailTakenError extends Error {
@@ -148,6 +148,20 @@ export interface Repository {
   findTaskByDedupeKey(userId: string, dedupeKey: string): Promise<CampaignTask | undefined>;
   saveTask(task: CampaignTask): Promise<void>;
 
+  // JH-15 offers
+  listOffers(userId: string): Promise<CareerOffer[]>;
+  getOffer(userId: string, id: string): Promise<CareerOffer | undefined>;
+  saveOffer(offer: CareerOffer): Promise<void>;
+  deleteOffer(userId: string, id: string): Promise<void>;
+
+  // JH-08 employer watchlist
+  listWatches(userId: string): Promise<EmployerWatch[]>;
+  getWatch(userId: string, id: string): Promise<EmployerWatch | undefined>;
+  saveWatch(watch: EmployerWatch): Promise<void>;
+  deleteWatch(userId: string, id: string): Promise<void>;
+  listSignals(userId: string, watchId: string): Promise<EmployerSignal[]>;
+  saveSignal(signal: EmployerSignal): Promise<void>;
+
   /** Removes every career-campaign row for the user (account deletion; InMemory uses it in deleteUser). */
   deleteCareerDataForUser(userId: string): Promise<void>;
 
@@ -211,6 +225,9 @@ export class InMemoryRepository implements Repository {
   private readonly milestones: CampaignMilestone[] = [];
   private readonly contacts = new Map<string, CareerContact>();
   private readonly tasks = new Map<string, CampaignTask>();
+  private readonly offers = new Map<string, CareerOffer>();
+  private readonly watches = new Map<string, EmployerWatch>();
+  private readonly signals = new Map<string, EmployerSignal>();
   private readonly admins = new Map<string, Admin>();
   private readonly platform = new Map<string, unknown>();
   private readonly claims = new Set<string>();
@@ -521,6 +538,45 @@ export class InMemoryRepository implements Repository {
     this.tasks.set(task.id, { ...task });
   }
 
+  async listOffers(userId: string) {
+    return [...this.offers.values()].filter((o) => o.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async getOffer(userId: string, id: string) {
+    const o = this.offers.get(id);
+    return o && o.userId === userId ? o : undefined;
+  }
+  async saveOffer(offer: CareerOffer) {
+    this.offers.set(offer.id, { ...offer });
+  }
+  async deleteOffer(userId: string, id: string) {
+    const o = this.offers.get(id);
+    if (o && o.userId === userId) this.offers.delete(id);
+  }
+
+  async listWatches(userId: string) {
+    return [...this.watches.values()].filter((w) => w.userId === userId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+  async getWatch(userId: string, id: string) {
+    const w = this.watches.get(id);
+    return w && w.userId === userId ? w : undefined;
+  }
+  async saveWatch(watch: EmployerWatch) {
+    this.watches.set(watch.id, { ...watch });
+  }
+  async deleteWatch(userId: string, id: string) {
+    const w = this.watches.get(id);
+    if (w && w.userId === userId) {
+      this.watches.delete(id);
+      for (const [sid, s] of this.signals) if (s.watchId === id) this.signals.delete(sid);
+    }
+  }
+  async listSignals(userId: string, watchId: string) {
+    return [...this.signals.values()].filter((s) => s.userId === userId && s.watchId === watchId).sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+  }
+  async saveSignal(signal: EmployerSignal) {
+    this.signals.set(signal.id, { ...signal });
+  }
+
   async deleteCareerDataForUser(userId: string) {
     for (const [id, c] of this.campaigns) if (c.userId === userId) this.campaigns.delete(id);
     for (const [id, r] of this.cvRevisions) if (r.userId === userId) this.cvRevisions.delete(id);
@@ -530,6 +586,9 @@ export class InMemoryRepository implements Repository {
     for (let i = this.milestones.length - 1; i >= 0; i -= 1) if (this.milestones[i]?.userId === userId) this.milestones.splice(i, 1);
     for (const [id, c] of this.contacts) if (c.userId === userId) this.contacts.delete(id);
     for (const [id, t] of this.tasks) if (t.userId === userId) this.tasks.delete(id);
+    for (const [id, o] of this.offers) if (o.userId === userId) this.offers.delete(id);
+    for (const [id, s] of this.signals) if (s.userId === userId) this.signals.delete(id);
+    for (const [id, w] of this.watches) if (w.userId === userId) this.watches.delete(id);
   }
 
   async createAdmin(admin: Admin) {

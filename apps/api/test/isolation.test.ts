@@ -103,6 +103,15 @@ const ROUTES = [
   'GET /career/tasks',
   'POST /career/tasks/:id/status',
   'GET /career/plan',
+  'GET /career/diagnostics',
+  'GET /career/offers',
+  'POST /career/offers',
+  'PUT /career/offers/:id',
+  'DELETE /career/offers/:id',
+  'GET /career/watchlist',
+  'POST /career/watchlist',
+  'DELETE /career/watchlist/:id',
+  'POST /career/watchlist/:id/signal',
   'POST /employer/jobs',
   'POST /interview/feedback',
   'POST /jobs/refresh',
@@ -437,6 +446,17 @@ for (const backend of BACKENDS) {
       await b.delete(`/career/contacts/${aContact.id}`).expect(404);
       await b.post(`/career/contacts/${aContact.id}/draft`).send({ opportunityId: aOpp.opportunity.id }).expect(404);
 
+      // A records a private offer and a watchlist entry; B sees neither and cannot touch them.
+      const aOffer = (await t.api.post('/career/offers').send({ employer: 'Example Offer Co (fictional)', role: 'HCA', amount: 25000, currency: 'GBP', period: 'year', notes: "A's private offer note." }).expect(201)).body as { id: string };
+      const aWatch = (await t.api.post('/career/watchlist').send({ employer: 'Example Watch Co (fictional)', notes: "A's private watch note." }).expect(201)).body as { id: string };
+      expect((await b.get('/career/offers').expect(200)).body.offers).toEqual([]);
+      expect((await b.get('/career/watchlist').expect(200)).body).toEqual([]);
+      expect((await b.get('/career/diagnostics').expect(200)).body.funnels.find((f: { windowDays: number | null }) => f.windowDays === null).applications).toBe(0);
+      await b.put(`/career/offers/${aOffer.id}`).send({ status: 'accepted' }).expect(404);
+      await b.delete(`/career/offers/${aOffer.id}`).expect(404);
+      await b.delete(`/career/watchlist/${aWatch.id}`).expect(404);
+      await b.post(`/career/watchlist/${aWatch.id}/signal`).send({ summary: 'x' }).expect(404);
+
       // B cannot change A's campaign, even knowing its id and version.
       await b.put(`/career/campaign/${aCamp.id}`).send({ expectedVersion: aCamp.configVersion, goal: 'advancement' }).expect(404);
       await b.post(`/career/campaign/${aCamp.id}/pause`).expect(404);
@@ -451,6 +471,8 @@ for (const backend of BACKENDS) {
       const bExport = JSON.stringify((await b.get('/account/export').expect(200)).body);
       expect(bExport).not.toContain("A's private note");
       expect(bExport).not.toContain("A's private contact note");
+      expect(bExport).not.toContain("A's private offer note");
+      expect(bExport).not.toContain("A's private watch note");
       expect(bExport).toContain("B's note");
       expect(bOpp.opportunity.id).not.toBe(aOpp.opportunity.id);
     });
