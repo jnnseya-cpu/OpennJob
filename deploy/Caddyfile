@@ -38,6 +38,10 @@
 		reverse_proxy jnn-api:8080
 	}
 
+	# /jobs must end in a slash so the page's relative assets (./styles.css, ./app.js,
+	# ./jnn-config.json) resolve under /jobs/ rather than at the site root.
+	redir /jobs /jobs/ permanent
+
 	handle {
 		@immutable path /_next/static/*
 		header @immutable Cache-Control "public, max-age=31536000, immutable"
