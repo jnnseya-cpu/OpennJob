@@ -1,0 +1,9 @@
+{
+  "name": "@jnn/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "JNN Workforce Solutions candidate job-search web UI (static, public v2 discovery API).",
+  "scripts": {
+    "serve": "node test/e2e/seed-server.mjs"
+  }
+}
