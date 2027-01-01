@@ -61,6 +61,9 @@ export type Capability =
   | 'placement:approve'
   | 'privacy:handle'
   | 'comms:send'
+  | 'local:policy'
+  | 'local:verify'
+  | 'integrity:review'
   | 'audit:read'
   | 'candidate:self';
 
@@ -97,12 +100,15 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
     'offer:approve',
     'placement:approve',
     'comms:send',
+    'local:policy',
+    'local:verify',
+    'integrity:review',
     'audit:read',
   ],
   client_hirer_reviewer: [],
-  independent_reviewer: ['application:read_evidence', 'assessment:moderate', 'review:decide'],
+  independent_reviewer: ['application:read_evidence', 'assessment:moderate', 'review:decide', 'local:verify', 'integrity:review'],
   auditor: ['audit:read'],
-  data_protection_lead: ['privacy:handle', 'audit:read'],
+  data_protection_lead: ['privacy:handle', 'local:verify', 'audit:read'],
   // The deterministic Objective Marking Service and the composite assessment builder run as a
   // scoped service principal (§14.6); it proposes/auto-marks but holds no human-review authority.
   service_principal: ['mark:auto', 'assessment:build'],

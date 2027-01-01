@@ -45,6 +45,19 @@ export type IdPrefix =
   | 'msg'
   | 'receipt'
   | 'privacy'
+  | 'base' // job base version (§17)
+  | 'lpol' // local policy version
+  | 'lcase' // local distance/clearance case
+  | 'isess' // integrity test session
+  | 'icase' // integrity case
+  | 'iverif' // authenticity verification
+  | 'role' // role responsibility version
+  | 'bpv2' // five-domain blueprint v2
+  | 'fee' // placement fee obligation
+  | 'guar' // fee guarantee case
+  | 'xfer' // transfer-fee assessment
+  | 'perm' // permanent offer / hire
+  | 'after' // aftercare task
   | 'run'; // agent run
 
 export function makeId(prefix: IdPrefix): string {

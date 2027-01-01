@@ -48,7 +48,7 @@ async function approvedRequisition(): Promise<string> {
 }
 
 async function submittedApplication(reqId: string, token: string): Promise<string> {
-  const job = await srv().post(`/api/v1/requisitions/${reqId}/publish`).set(auth(ops)).send({ summary: 'Operative', location: 'Leeds', contractType: 'Temporary' });
+  const job = await srv().post(`/api/v1/requisitions/${reqId}/publish`).set(auth(ops)).send({ summary: 'Operative', location: 'Leeds', workMode: 'ONSITE', contractType: 'Temporary' });
   const apply = await srv().post(`/public/v1/jobs/${job.body.id}/applications`).set(auth(token)).send({ acceptTerms: true, intakeMode: 'full' });
   await srv().post(`/public/v1/applications/${apply.body.id}/submit`).set(auth(token));
   return apply.body.id as string;

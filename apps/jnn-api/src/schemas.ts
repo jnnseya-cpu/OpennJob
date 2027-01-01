@@ -141,6 +141,7 @@ export const publishJobSchema = z
   .object({
     summary: text(2000),
     location: text(200),
+    workMode: z.enum(['ONSITE', 'HYBRID', 'REMOTE']),
     contractType: text(100),
     channels: z.array(text(60)).max(10).default([]),
   })
@@ -289,3 +290,54 @@ export const privacyResolveSchema = z
 
 export const raiseChallengeSchema = z.object({ criterionRef: text(128), detail: text(2000) }).strict();
 export const reviewChallengeSchema = z.object({ note: text(1000) }).strict();
+
+// ---- §17: local 30-mile policy ----
+
+const coordinate = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).strict();
+const decimalMetres = z.string().trim().regex(/^[0-9]+(\.[0-9]+)?$/, 'must be a non-negative decimal');
+
+export const createBaseVersionSchema = z
+  .object({
+    employerRef: idText,
+    baseType: z.enum(['SITE', 'OFFICE', 'HYBRID', 'REMOTE', 'MOBILE']),
+    publicArea: text(120),
+    coordinatesRef: optionalText(80),
+    precisionMetres: decimalMetres.optional(),
+    workPattern: text(200),
+    primaryBase: z.boolean(),
+    effectiveFrom: isoDateTime,
+  })
+  .strict();
+
+export const approveLocalPolicySchema = z
+  .object({
+    routes: z
+      .array(z.enum(['TEMP_DIRECT_PAYE', 'TEMP_UMBRELLA', 'PERMANENT_EXTERNAL_INTRODUCTION', 'FIXED_TERM_EXTERNAL_DIRECT_HIRE', 'PERMANENT_INTERNAL_GROUP_HIRE', 'TEMP_TO_PERM_CONVERSION']))
+      .min(1)
+      .max(6),
+    legalBasis: text(1000),
+    proportionalityNote: text(1000),
+  })
+  .strict();
+
+export const localClaimSchema = z
+  .object({ postcodeRef: idText, intent: z.enum(['CURRENT_BASE', 'RELOCATING']), confirmed: z.boolean() })
+  .strict();
+
+export const computeLocalCaseSchema = z
+  .object({
+    distanceMetres: decimalMetres.optional(),
+    uncertaintyMetres: decimalMetres.optional(),
+    baseCoord: coordinate.optional(),
+    candidateCoord: coordinate.optional(),
+    uncertaintyBandMetres: decimalMetres.optional(),
+  })
+  .strict();
+
+export const localDecisionSchema = z
+  .object({
+    status: z.enum(['VERIFIED_IN_RADIUS', 'VERIFIED_OUTSIDE_RADIUS', 'LEGAL_ADJUSTMENT_APPROVED', 'RELOCATION_PENDING', 'REVIEW_REQUIRED']),
+    evidenceRef: optionalText(80),
+    reason: text(1000),
+  })
+  .strict();

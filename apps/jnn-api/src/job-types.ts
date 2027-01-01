@@ -1,6 +1,10 @@
 import type { ApplicationStage } from '@jnn/core';
 import type { AdvertisedRate } from './crm-types';
 import type { ChannelStatus } from './ports';
+
+/** How a role is worked; also the advertised attendance expectation (§17 L01/L02). */
+export type WorkMode = 'ONSITE' | 'HYBRID' | 'REMOTE';
+export const WORK_MODES: readonly WorkMode[] = ['ONSITE', 'HYBRID', 'REMOTE'];
 import type { Product } from './types';
 
 /**
@@ -31,6 +35,8 @@ export interface Job {
   roleTitle: string;
   summary: string;
   location: string;
+  /** How the role is worked: on-site, hybrid or fully remote (§17 L01 base type). */
+  workMode: WorkMode;
   contractType: string;
   /** The worker wage/assignment basis that MUST be displayed (§8, §10); the client charge is never shown. */
   advertisedRate: AdvertisedRate | null;

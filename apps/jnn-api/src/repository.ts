@@ -14,6 +14,7 @@ import type { CompositeAssessment, HumanReviewRecord, Interview, InterviewPacket
 import type { Offer, PlacementIntent } from './placement-types';
 import type { CommsMessage } from './comms-types';
 import type { PrivacyRequest, Challenge } from './privacy-types';
+import type { JobBaseVersion, LocalCase, LocalClaim, LocalPolicyVersion } from './local-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -179,6 +180,21 @@ export interface JnnRepository {
   saveChallenge(c: Challenge): Promise<void>;
   listChallengesBySubject(subject: string): Promise<Challenge[]>;
   listChallengesByTenant(tenantId: string): Promise<Challenge[]>;
+
+  // Local 30-mile policy (§17)
+  createBaseVersion(b: JobBaseVersion): Promise<void>;
+  getBaseVersion(id: string): Promise<JobBaseVersion | undefined>;
+  saveBaseVersion(b: JobBaseVersion): Promise<void>;
+  listBaseVersionsByRequisition(requisitionId: string): Promise<JobBaseVersion[]>;
+  createLocalPolicy(p: LocalPolicyVersion): Promise<void>;
+  getLocalPolicy(id: string): Promise<LocalPolicyVersion | undefined>;
+  listLocalPoliciesByTenant(tenantId: string): Promise<LocalPolicyVersion[]>;
+  createLocalClaim(c: LocalClaim): Promise<void>;
+  findLocalClaimByApplication(applicationId: string): Promise<LocalClaim | undefined>;
+  createLocalCase(c: LocalCase): Promise<void>;
+  getLocalCase(id: string): Promise<LocalCase | undefined>;
+  saveLocalCase(c: LocalCase): Promise<void>;
+  findLocalCaseByApplication(applicationId: string): Promise<LocalCase | undefined>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -445,4 +461,24 @@ export class InMemoryJnnRepository implements JnnRepository {
   saveChallenge = (c: Challenge): Promise<void> => this.put(this.challenges, c);
   listChallengesBySubject = (subject: string): Promise<Challenge[]> => this.list(this.challenges, (c) => c.subject === subject);
   listChallengesByTenant = (tenantId: string): Promise<Challenge[]> => this.list(this.challenges, (c) => c.tenantId === tenantId);
+
+  private readonly baseVersions = new Map<string, JobBaseVersion>();
+  private readonly localPolicies = new Map<string, LocalPolicyVersion>();
+  private readonly localClaims = new Map<string, LocalClaim>();
+  private readonly localCases = new Map<string, LocalCase>();
+
+  createBaseVersion = (b: JobBaseVersion): Promise<void> => this.put(this.baseVersions, b);
+  getBaseVersion = (id: string): Promise<JobBaseVersion | undefined> => this.get(this.baseVersions, id);
+  saveBaseVersion = (b: JobBaseVersion): Promise<void> => this.put(this.baseVersions, b);
+  listBaseVersionsByRequisition = (requisitionId: string): Promise<JobBaseVersion[]> => this.list(this.baseVersions, (b) => b.requisitionId === requisitionId);
+  createLocalPolicy = (p: LocalPolicyVersion): Promise<void> => this.put(this.localPolicies, p);
+  getLocalPolicy = (id: string): Promise<LocalPolicyVersion | undefined> => this.get(this.localPolicies, id);
+  listLocalPoliciesByTenant = (tenantId: string): Promise<LocalPolicyVersion[]> => this.list(this.localPolicies, (p) => p.tenantId === tenantId);
+  createLocalClaim = (c: LocalClaim): Promise<void> => this.put(this.localClaims, c);
+  findLocalClaimByApplication = (applicationId: string): Promise<LocalClaim | undefined> => this.list(this.localClaims, (c) => c.applicationId === applicationId).then((xs) => xs[xs.length - 1]);
+  createLocalCase = (c: LocalCase): Promise<void> => this.put(this.localCases, c);
+  getLocalCase = (id: string): Promise<LocalCase | undefined> => this.get(this.localCases, id);
+  saveLocalCase = (c: LocalCase): Promise<void> => this.put(this.localCases, c);
+  findLocalCaseByApplication = (applicationId: string): Promise<LocalCase | undefined> =>
+    this.list(this.localCases, (c) => c.applicationId === applicationId && c.supersededBy === null).then((xs) => xs[xs.length - 1]);
 }

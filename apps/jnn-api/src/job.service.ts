@@ -7,7 +7,7 @@ import { sha256 } from './envelope';
 import { notFound, validation } from './errors';
 import { appendAudit, appendOutbox } from './ledger';
 import { FIRST_PARTY_CHANNEL } from './ports';
-import type { Job, JobChannel } from './job-types';
+import type { Job, JobChannel, WorkMode } from './job-types';
 import { PRODUCT } from './types';
 
 /** The public shape of a job — what an unauthenticated candidate sees. No tenant, no internal refs. */
@@ -16,6 +16,7 @@ export interface PublicJobView {
   roleTitle: string;
   summary: string;
   location: string;
+  workMode: WorkMode;
   contractType: string;
   advertisedRate: Job['advertisedRate'];
   recruiterCompany: string;
@@ -41,6 +42,7 @@ export class JobService {
       roleTitle: job.roleTitle,
       summary: job.summary,
       location: job.location,
+      workMode: job.workMode,
       contractType: job.contractType,
       advertisedRate: job.advertisedRate,
       recruiterCompany: job.recruiterCompany,
@@ -52,7 +54,7 @@ export class JobService {
   async publish(
     actor: Actor,
     requisitionId: string,
-    input: { summary: string; location: string; contractType: string; channels?: string[] },
+    input: { summary: string; location: string; workMode: WorkMode; contractType: string; channels?: string[] },
   ): Promise<Job> {
     requireCapability(actor, 'job:publish');
     const requisition = requireSameTenant(actor, await this.deps.repo.getRequisition(requisitionId));
@@ -107,6 +109,7 @@ export class JobService {
       roleTitle: requisition.roleTitle,
       summary: input.summary,
       location: input.location,
+      workMode: input.workMode,
       contractType: input.contractType,
       advertisedRate: requisition.advertisedRate,
       recruiterCompany: 'JNN Workforce Solutions',
@@ -169,11 +172,21 @@ export class JobService {
   }
 
   /** Public board: live jobs only, with simple non-personalised filters (no profile, no exclusion). */
-  async searchPublic(filters: { role?: string; location?: string; contractType?: string }): Promise<PublicJobView[]> {
+  async searchPublic(filters: { role?: string; location?: string; workMode?: WorkMode; contractType?: string; q?: string }): Promise<PublicJobView[]> {
     const live = await this.deps.repo.listLiveJobs();
     const match = (hay: string, needle?: string): boolean => !needle || hay.toLowerCase().includes(needle.toLowerCase());
+    // A remote role matches a location filter too — attendance is not required, so location never excludes it.
+    const locationOk = (j: Job): boolean => !filters.location || j.workMode === 'REMOTE' || match(j.location, filters.location);
+    const keywordOk = (j: Job): boolean => !filters.q || match(`${j.roleTitle} ${j.summary}`, filters.q);
     return live
-      .filter((j) => match(j.roleTitle, filters.role) && match(j.location, filters.location) && match(j.contractType, filters.contractType))
+      .filter(
+        (j) =>
+          match(j.roleTitle, filters.role) &&
+          locationOk(j) &&
+          (!filters.workMode || j.workMode === filters.workMode) &&
+          match(j.contractType, filters.contractType) &&
+          keywordOk(j),
+      )
       .map((j) => this.publicView(j));
   }
 

@@ -36,10 +36,13 @@ export class PublicController {
   list(
     @Query('role') role: string | undefined,
     @Query('location') location: string | undefined,
+    @Query('workMode') workMode: string | undefined,
     @Query('contractType') contractType: string | undefined,
+    @Query('q') q: string | undefined,
   ): Promise<PublicJobView[]> {
     if (!this.deps.config.enabled) throw disabled('JNN-R is not enabled in this environment.');
-    return this.jobs.searchPublic({ role, location, contractType });
+    const mode = workMode === 'ONSITE' || workMode === 'HYBRID' || workMode === 'REMOTE' ? workMode : undefined;
+    return this.jobs.searchPublic({ role, location, workMode: mode, contractType, q });
   }
 
   @Public()

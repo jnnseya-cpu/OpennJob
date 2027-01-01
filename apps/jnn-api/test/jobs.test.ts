@@ -61,6 +61,7 @@ async function publishedJob(): Promise<string> {
   const job = await srv().post(`/api/v1/requisitions/${reqId}/publish`).set(auth(ops)).send({
     summary: 'Temporary industrial operative, day shift (fictional)',
     location: 'Leeds',
+    workMode: 'ONSITE',
     contractType: 'Temporary',
   });
   expect(job.status).toBe(201);
@@ -89,14 +90,14 @@ describe('JNN-R public board + applications (R03)', () => {
       advertisedRate: { min: 13, max: 14, currency: 'GBP', period: 'hourly' },
       source: 'brief',
     });
-    const res = await srv().post(`/api/v1/requisitions/${req.body.id}/publish`).set(auth(ops)).send({ summary: 's', location: 'l', contractType: 'Temporary' });
+    const res = await srv().post(`/api/v1/requisitions/${req.body.id}/publish`).set(auth(ops)).send({ summary: 's', location: 'l', workMode: 'ONSITE', contractType: 'Temporary' });
     expect(res.status).toBe(422);
   });
 
   it('R-T05/R-T04: publishing is idempotent (one listing) and external channels stay UNKNOWN', async () => {
     const reqId = await approvedRequisition();
     const first = await srv().post(`/api/v1/requisitions/${reqId}/publish`).set(auth(ops)).send({
-      summary: 'Operative', location: 'Leeds', contractType: 'Temporary', channels: ['indeed'],
+      summary: 'Operative', location: 'Leeds', workMode: 'ONSITE', contractType: 'Temporary', channels: ['indeed'],
     });
     expect(first.status).toBe(201);
     expect(first.body.channels.find((c: { channel: string }) => c.channel === 'first_party').status).toBe('live');
@@ -106,7 +107,7 @@ describe('JNN-R public board + applications (R03)', () => {
     expect(indeed.receiptRef).toBeNull();
 
     const second = await srv().post(`/api/v1/requisitions/${reqId}/publish`).set(auth(ops)).send({
-      summary: 'Operative', location: 'Leeds', contractType: 'Temporary', channels: ['indeed'],
+      summary: 'Operative', location: 'Leeds', workMode: 'ONSITE', contractType: 'Temporary', channels: ['indeed'],
     });
     expect(second.body.id).toBe(first.body.id); // same single listing
   });

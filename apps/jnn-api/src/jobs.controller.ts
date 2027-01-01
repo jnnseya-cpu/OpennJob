@@ -25,7 +25,7 @@ export class JobsController {
     @Body(new ZodPipe(publishJobSchema)) body: PublishBody,
   ): Promise<Job> {
     return idempotent(this.deps, actor, 'POST /requisitions/publish', idem, { id, ...body }, () =>
-      this.jobs.publish(actor, id, { summary: body.summary, location: body.location, contractType: body.contractType, channels: body.channels }),
+      this.jobs.publish(actor, id, { summary: body.summary, location: body.location, workMode: body.workMode, contractType: body.contractType, channels: body.channels }),
     );
   }
 

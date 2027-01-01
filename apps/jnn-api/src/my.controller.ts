@@ -5,11 +5,13 @@ import { ApplicationService } from './application.service';
 import { AssessmentDeliveryService, type CandidateAttemptView } from './assessment-delivery.service';
 import { OfferService } from './offer.service';
 import { PrivacyService } from './privacy.service';
+import { LocalService } from './local.service';
 import type { Application } from './job-types';
 import type { Attempt } from './studio-types';
 import type { Offer } from './placement-types';
 import type { Challenge, PrivacyRequest } from './privacy-types';
-import { ZodPipe, privacyRequestSchema, raiseChallengeSchema, saveResponseSchema } from './schemas';
+import type { LocalClaim } from './local-types';
+import { ZodPipe, localClaimSchema, privacyRequestSchema, raiseChallengeSchema, saveResponseSchema } from './schemas';
 
 /**
  * A candidate's own applications and test attempts (R03/R04, §14.7). Everything is scoped to the
@@ -22,6 +24,7 @@ export class MyController {
     @Inject(AssessmentDeliveryService) private readonly delivery: AssessmentDeliveryService,
     @Inject(OfferService) private readonly offers: OfferService,
     @Inject(PrivacyService) private readonly privacy: PrivacyService,
+    @Inject(LocalService) private readonly local: LocalService,
   ) {}
 
   @Get('applications')
@@ -102,5 +105,11 @@ export class MyController {
   @Get('challenges')
   myChallenges(@CurrentActor() actor: Actor): Promise<Challenge[]> {
     return this.privacy.listMyChallenges(actor);
+  }
+
+  @Roles('candidate')
+  @Post('applications/:id/local-claim')
+  localClaim(@CurrentActor() actor: Actor, @Param('id') id: string, @Body(new ZodPipe(localClaimSchema)) body: z.infer<typeof localClaimSchema>): Promise<LocalClaim> {
+    return this.local.submitClaim(actor, id, body);
   }
 }
