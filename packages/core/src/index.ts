@@ -36,3 +36,5 @@ export * from './llm-openai';
 export * from './career-types';
 export * from './career';
 export * from './career-scoring';
+export * from './career-positioning';
+export * from './career-studio';

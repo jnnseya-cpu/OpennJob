@@ -109,6 +109,33 @@ describe('career campaign foundation', () => {
     expect(q.recommendation).toBeTruthy();
   });
 
+  it('builds a positioning map from the profile and confirmed positioning claims', async () => {
+    t = await createTestApp({ persistence: 'memory', llm: scriptedLlm(), config: testConfig({ careerCampaignEnabled: true }) });
+    await t.api.put('/profile').send({ ...PROFILE, preferences: { searchTitles: ['staff nurse'] } }).expect(200);
+    const pos = (await t.api.get('/career/positioning').expect(200)).body;
+    expect(pos.source).toBe('candidate_titles');
+    expect(pos.tracks.find((tr: { kind: string }) => tr.kind === 'primary').titleFamilies).toContain('staff nurse');
+  });
+
+  it('produces a transparent alignment report for an opportunity linked to a catalogue vacancy', async () => {
+    await appWithCareer();
+    await t.api.put('/passport').send({ rightToWorkConfirmed: true, training: [], referees: [] }).expect(200);
+    await t.api.post('/jobs/refresh').expect(200);
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'HCA (fictional)', employer: 'Example Care (fictional)', jobId: 'sample:hca-elderly-care' }).expect(201)).body.opportunity;
+    const studio = (await t.api.get(`/career/opportunities/${opp.id}/studio`).expect(200)).body;
+    expect(studio.alignment.schemaVersion).toBe('jh-alignment-v1');
+    expect(typeof studio.alignment.overallScore).toBe('number');
+    expect(studio.jobId).toBe('sample:hca-elderly-care');
+  });
+
+  it('studio refuses an opportunity with no linked catalogue vacancy', async () => {
+    await appWithCareer();
+    await t.api.post('/career/campaign').send({ goal: 'fast_return' }).expect(201);
+    const opp = (await t.api.post('/career/opportunities/capture').send({ title: 'Lead (fictional)', employer: 'Example (fictional)' }).expect(201)).body.opportunity;
+    await t.api.get(`/career/opportunities/${opp.id}/studio`).expect(400);
+  });
+
   it('refuses unknown keys (strict schemas)', async () => {
     await appWithCareer();
     await t.api.post('/career/campaign').send({ goal: 'fast_return', surprise: true }).expect(400);

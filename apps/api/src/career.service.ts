@@ -1,14 +1,19 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
+  buildPositioning,
   canonicalOpportunityKey,
   deriveFreshness,
+  documentAlignment,
   duplicateRelation,
   matchJob,
   preferencesOf,
   qualifyOpportunity,
+  vacancyIntelligence,
 } from '@opennjob/core';
 import type {
+  AlignmentReport,
+  VacancyIntelligence,
   ApplicationLink,
   Campaign,
   CampaignMilestone,
@@ -19,7 +24,10 @@ import type {
   OpportunityQualification,
   OpportunityRecord,
   Passport,
+  PositioningClaimInput,
+  PositioningMap,
   PriorityComponentKey,
+  TrackKind,
 } from '@opennjob/core';
 import { DEPS } from './deps';
 import type { OpennJobDeps } from './deps';
@@ -455,6 +463,48 @@ export class CareerService {
       originalMatch,
       components,
     });
+  }
+
+  // ----- JH-03 career positioning and target tracks -----------------------------------
+
+  /** A deterministic positioning map from the candidate's confirmed titles, claims and constraints. */
+  async positioning(userId: string): Promise<PositioningMap> {
+    this.ensureEnabled();
+    const profile = await this.deps.repository.getProfile(userId);
+    const claims = await this.deps.repository.listEvidenceClaims(userId);
+    const campaign = await this.deps.repository.getActiveCampaign(userId);
+    const positioningClaims: PositioningClaimInput[] = claims
+      .filter((c) => c.kind === 'positioning')
+      .map((c) => {
+        const v = c.value as { track?: string; titleFamilies?: unknown; keywordAliases?: unknown; gapQuestions?: unknown; employerCategories?: unknown };
+        const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
+        const track = (['primary', 'adjacent', 'contract', 'stretch'] as TrackKind[]).includes(v.track as TrackKind) ? (v.track as TrackKind) : 'adjacent';
+        return { claimId: c.claimId, kind: track, titleFamilies: strings(v.titleFamilies), keywordAliases: strings(v.keywordAliases), gapQuestions: strings(v.gapQuestions), employerCategories: strings(v.employerCategories) };
+      })
+      .filter((c) => c.titleFamilies.length > 0);
+    return buildPositioning({ profile, claims: positioningClaims, exclusions: campaign?.hardConstraints ?? [] });
+  }
+
+  // ----- JH-09 Application Studio: transparent document-alignment report ---------------
+
+  /** Reuse the EXISTING matcher to produce a transparent alignment report for a linked vacancy. */
+  async studio(userId: string, opportunityId: string): Promise<{ opportunityId: string; jobId: string; applicationId: string | null; alignment: AlignmentReport; intelligence: VacancyIntelligence }> {
+    this.ensureEnabled();
+    const opp = await this.getOpportunity(userId, opportunityId);
+    if (!opp.jobId) throw new BadRequestException('This opportunity has no linked catalogue vacancy to align against yet');
+    const job = await this.deps.repository.getJob(opp.jobId);
+    if (!job) throw new BadRequestException('The linked vacancy is no longer in the catalogue');
+    const profile = await this.deps.repository.getProfile(userId);
+    if (!profile) throw new BadRequestException('Add your CV first');
+    const passport = (await this.deps.repository.getPassport(userId)) ?? ({ rightToWorkConfirmed: false, training: [], referees: [] } as Passport);
+    const match = matchJob(job, profile.cvText, passport, preferencesOf(profile));
+    const link = await this.deps.repository.findApplicationLinkByOpportunity(userId, opportunityId);
+    const intelligence = vacancyIntelligence({
+      job: { employer: job.employer, title: job.title, criteria: job.criteria },
+      match,
+      snapshotText: opp.snapshot.description,
+    });
+    return { opportunityId: opp.id, jobId: opp.jobId, applicationId: link?.applicationId ?? null, alignment: documentAlignment(match), intelligence };
   }
 
   // ----- JH-17 export (account export calls this; deletion is via repository.deleteUser) ----

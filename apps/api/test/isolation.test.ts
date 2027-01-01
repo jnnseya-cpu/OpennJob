@@ -79,6 +79,7 @@ const ROUTES = [
   'POST /career/campaign',
   'PUT /career/campaign/:id',
   'POST /career/campaign/:id/pause',
+  'GET /career/positioning',
   'GET /career/evidence',
   'POST /career/evidence/revision',
   'POST /career/evidence/claims',
@@ -88,6 +89,7 @@ const ROUTES = [
   'GET /career/opportunities/:id',
   'GET /career/opportunities/:id/duplicates',
   'GET /career/opportunities/:id/qualify',
+  'GET /career/opportunities/:id/studio',
   'POST /career/opportunities/:id/pursue',
   'GET /career/application-links',
   'POST /career/application-links/:id/milestone',
@@ -411,6 +413,9 @@ for (const backend of BACKENDS) {
       await b.get(`/career/opportunities/${aOpp.opportunity.id}`).expect(404);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/duplicates`).expect(404);
       await b.get(`/career/opportunities/${aOpp.opportunity.id}/qualify`).expect(404);
+      await b.get(`/career/opportunities/${aOpp.opportunity.id}/studio`).expect(404);
+      // B's positioning is built from B's own data only.
+      expect((await b.get('/career/positioning').expect(200)).body.tracks).toEqual([]);
       await b.post(`/career/opportunities/${aOpp.opportunity.id}/pursue`).send({ route: 'manual', externalRef: 'x' }).expect(404);
 
       // B cannot change A's campaign, even knowing its id and version.

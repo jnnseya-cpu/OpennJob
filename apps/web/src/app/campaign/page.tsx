@@ -25,6 +25,10 @@ type State = { enabled: boolean; campaign: Campaign | null; existingMinScore: nu
 type Revision = { id: string; revisionNo: number; confirmationState: string; createdAt: string };
 type Claim = { claimId: string; kind: string; verificationState: string };
 type Evidence = { revisions: Revision[]; claims: Claim[]; activeRevision: Revision | null };
+type Track = { kind: string; titleFamilies: string[]; confirmed: boolean; gapQuestions: string[] };
+type Positioning = { headline?: string; tracks: Track[]; exclusions: string[]; summary: string; source: string };
+type Alignment = { overallScore: number; essential: { covered: number; total: number }; desirable: { covered: number; total: number }; missing: { label: string; essential: boolean }[]; uncertainty: string[] };
+type Studio = { alignment: Alignment; intelligence: { integrityFlags: { code: string; note: string }[]; gapsToClarify: string[] } };
 type Opportunity = {
   id: string;
   title: string;
@@ -58,6 +62,8 @@ export default function CampaignPage() {
   const [state, setState] = useState<State | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [opps, setOpps] = useState<Opportunity[]>([]);
+  const [positioning, setPositioning] = useState<Positioning | null>(null);
+  const [aligns, setAligns] = useState<Record<string, Studio | 'none'>>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -82,9 +88,10 @@ export default function CampaignPage() {
     try {
       const s = await api<State>('/career/campaign');
       setState(s);
-      const [ev, list] = await Promise.all([api<Evidence>('/career/evidence'), api<Opportunity[]>('/career/opportunities')]);
+      const [ev, list, pos] = await Promise.all([api<Evidence>('/career/evidence'), api<Opportunity[]>('/career/opportunities'), api<Positioning>('/career/positioning')]);
       setEvidence(ev);
       setOpps(list);
+      setPositioning(pos);
     } catch (e) {
       setErr(errorText(e));
     }
@@ -124,6 +131,15 @@ export default function CampaignPage() {
       setCapRef('');
       setCapNote('');
     });
+
+  async function alignment(id: string) {
+    try {
+      const r = await api<Studio>(`/career/opportunities/${id}/studio`);
+      setAligns((prev) => ({ ...prev, [id]: r }));
+    } catch {
+      setAligns((prev) => ({ ...prev, [id]: 'none' }));
+    }
+  }
 
   async function qualify(id: string) {
     setErr('');
@@ -191,6 +207,25 @@ export default function CampaignPage() {
         <p className="muted">Your profile CV stays the master — <Link href="/profile/">edit it here</Link>.</p>
       </section>
 
+      {positioning && positioning.tracks.length ? (
+        <section className="card">
+          <h2>Positioning</h2>
+          <p className="muted">{positioning.summary}</p>
+          <ul className="opplist">
+            {positioning.tracks.map((tr, i) => (
+              <li key={`${tr.kind}-${i}`}>
+                <strong>{tr.kind}</strong>: {tr.titleFamilies.join(', ')}
+                <span className="tag">{tr.confirmed ? 'confirmed' : 'suggested'}</span>
+                {tr.gapQuestions.map((g, j) => (
+                  <div key={j} className="muted">• {g}</div>
+                ))}
+              </li>
+            ))}
+          </ul>
+          {positioning.exclusions.length ? <p className="muted">Exclusions: {positioning.exclusions.join('; ')}</p> : null}
+        </section>
+      ) : null}
+
       <section className="card">
         <h2>Opportunities</h2>
         {!state.campaign ? (
@@ -223,6 +258,21 @@ export default function CampaignPage() {
                   ) : (
                     <button className="linklike" onClick={() => qualify(o.id)}>Priority score</button>
                   )}
+                  {(() => {
+                    const s = aligns[o.id];
+                    if (s === undefined) return <button className="linklike" onClick={() => alignment(o.id)}>Alignment</button>;
+                    if (s === 'none') return <span className="tag">No linked vacancy</span>;
+                    return (
+                      <>
+                        <span className="tag" title={s.alignment.uncertainty.join(' ')}>
+                          Fit {s.alignment.overallScore} · essential {s.alignment.essential.covered}/{s.alignment.essential.total}
+                        </span>
+                        {s.intelligence.integrityFlags.map((f) => (
+                          <div key={f.code} className="error">⚠ {f.note}</div>
+                        ))}
+                      </>
+                    );
+                  })()}
                 </li>
               );
             })}

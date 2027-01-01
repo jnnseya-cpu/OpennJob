@@ -77,6 +77,11 @@ export class CareerController {
     return this.service.updateClaim(userId, id, body);
   }
 
+  @Get('positioning')
+  positioning(@CurrentUser() userId: string) {
+    return this.service.positioning(userId);
+  }
+
   @Get('opportunities')
   opportunities(@CurrentUser() userId: string) {
     return this.service.listOpportunities(userId);
@@ -101,6 +106,11 @@ export class CareerController {
   @Get('opportunities/:id/qualify')
   qualify(@CurrentUser() userId: string, @Param('id') id: string) {
     return this.service.qualify(userId, id);
+  }
+
+  @Get('opportunities/:id/studio')
+  studio(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.service.studio(userId, id);
   }
 
   @Post('opportunities/:id/pursue')

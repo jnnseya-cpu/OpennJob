@@ -11,13 +11,13 @@ See `docs/OPENNJOB-CAMPAIGN-SPEC.md` (spec) and `docs/OPENNJOB-CAMPAIGN-GAP-ANAL
 |---|---|---|---|
 | JH-01 Campaign control | `career.service.ts` (createCampaign/updateCampaign/pauseCampaign), `011_career_campaign.sql`, web `campaign/page.tsx` | `career.test.ts`, `repository.contract.ts`, `isolation.test.ts` | done (Phase 1) |
 | JH-02 Evidence vault | `career.service.ts` (saveRevision/createClaim/updateClaim), `career-types.ts` | `career.test.ts` (idempotent revision; independently_verified rejected), contract | done (Phase 1; AI claim extraction is Phase 2) |
-| JH-03 Positioning/tracks | — | — | pending (Phase 2) |
+| JH-03 Positioning/tracks | `career-positioning.ts` (`buildPositioning`, reuses `titlesFromCv`/`searchPlan`), route `GET /career/positioning`, web panel | `career-positioning.test.ts` (4), `career.test.ts` positioning | done (Phase 2; deterministic role map; explicit titles override inferred; adjacent/contract/stretch only from confirmed claims; no fabricated promotions) |
 | JH-04 Opportunity radar/capture | `career.service.ts` (captureOpportunity), `career.ts` (canonicalOpportunityKey) | `career.test.ts`, `career.test.ts` (core) | done (Phase 1; manual + link capture; live radar is Phase 2) |
 | JH-05 Normalise/dedupe/freshness | `career.ts` (normaliseUrl/fingerprint/duplicateRelation/deriveFreshness) | `packages/core/test/career.test.ts` (18), `career.test.ts` dedupe | done (Phase 1) |
 | JH-06 Two scores | `career-scoring.ts` (`qualifyOpportunity`, versioned weights), `career.service.ts` (`qualify`, reuses `matchJob`), route `GET /career/opportunities/:id/qualify` | `career-scoring.test.ts` (7), `career.test.ts` qualify, isolation | done (Phase 2; deterministic math + routing; LLM evidence-mapping of the target/technical/seniority/compensation components is a later refinement — those stay honestly 'unknown' now) |
-| JH-07 Vacancy intelligence | — | — | pending (Phase 2) |
+| JH-07 Vacancy intelligence | `career-studio.ts` (`vacancyIntelligence`), folded into `GET /career/opportunities/:id/studio` | `career-studio.test.ts` (requirements/gaps/themes/questions + integrity flags) | done (Phase 2; deterministic requirement→evidence mapping, gaps, interview themes, recruiter questions, conservative integrity flags; never labels a company fraudulent) |
 | JH-08 Employer watchlist | — | — | pending (Phase 4) |
-| JH-09 Application Studio | — | — | pending (Phase 2) |
+| JH-09 Application Studio | `career-studio.ts` (`documentAlignment`, transparent coverage report reusing `matchJob`), route `GET /career/opportunities/:id/studio`, web alignment view | `career-studio.test.ts` (alignment), `career.test.ts` studio | done (Phase 2; transparent document-alignment report — not an ATS simulator; keeps original match visible; full multi-asset PDF/DOCX bundling reuses the existing renderer and is a later slice) |
 | JH-10 Campaign timeline | `career.service.ts` (pursue/recordMilestone/timeline), application links | `career.test.ts` (link + idempotent milestone), contract, isolation | done (Phase 1; platform route binds an owned application, no submission fork) |
 | JH-11 Relationship CRM | — | — | pending |
 | JH-12 Follow-up scheduler | — | — | pending |
@@ -55,7 +55,7 @@ See `docs/OPENNJOB-CAMPAIGN-SPEC.md` (spec) and `docs/OPENNJOB-CAMPAIGN-GAP-ANAL
 | JH-T22 | Fair matching | done (Phase 2: no sensitive trait — name, nationality, age, sex, disability, religion, employment gaps — is a scoring input; components are fit/evidence/geography/compensation/freshness only; documented in `career-scoring.ts`) |
 | JH-T23 | Job revision stale | pending |
 | JH-T24 | Signal-only lead | done (Phase 1: a `manual_lead` capture is `signal_only`; `pursue` refuses it — "no vacancy to apply to") |
-| JH-T25 | Malicious advert/doc instructions | pending |
+| JH-T25 | Malicious advert/doc instructions | done (Phase 2: vacancy analysis is fully deterministic — advert text is never fed to an LLM as instructions, so there is no injection vector; money/credential-request adverts raise integrity flags; `career-studio.test.ts`) |
 | JH-T26 | Draft quality/trace | pending |
 | JH-T27 | PDF/document output | pending |
 | JH-T28 | Approval never submits | pending |
