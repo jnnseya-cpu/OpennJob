@@ -64,6 +64,19 @@ describe('StripeGateway.beginTopUp', () => {
     const g = gateway(fakeFetch({ body: { id: 'cs_1', url: null } }));
     await expect(g.beginTopUp({ userId: 'u', amountMinor: 1000, currency: 'GBP' })).rejects.toThrow(/redirect URL/i);
   });
+
+  it('passes the processing fee on to the person: charges more than the credit, records the credit', async () => {
+    const captured: { body?: string } = {};
+    const g = new StripeGateway({
+      secretKey: 'sk_test', webhookSecret: WEBHOOK_SECRET, appUrl: 'https://opennjob.example', now: () => NOW_MS,
+      feePercent: 1.5, feeFixedMinor: 20, fetch: fakeFetch({ body: { id: 'cs_fee', url: 'https://checkout.stripe.com/cs_fee' } }, captured),
+    });
+    await g.beginTopUp({ userId: 'u', amountMinor: 1000, currency: 'GBP' }); // wants £10 credit
+    const params = new URLSearchParams(captured.body);
+    // charge = ceil((1000 + 20) / (1 - 0.015)) = ceil(1035.53) = 1036 pence (> 1000 credit).
+    expect(params.get('line_items[0][price_data][unit_amount]')).toBe('1036');
+    expect(params.get('metadata[creditMinor]')).toBe('1000');
+  });
 });
 
 describe('StripeGateway.confirmTopUp', () => {
@@ -77,6 +90,16 @@ describe('StripeGateway.confirmTopUp', () => {
     });
     const out = await g.confirmTopUp({ payload: { rawBody: body, signature: sign(body) } });
     expect(out).toEqual({ credited: true, userId: 'user-9', reference: 'evt_abc', settledMinor: 5000, currency: 'GBP' });
+  });
+
+  it('credits the intended amount from metadata, not the grossed-up total that was charged', async () => {
+    const body = JSON.stringify({
+      id: 'evt_fee',
+      type: 'checkout.session.completed',
+      data: { object: { payment_status: 'paid', amount_total: 1036, currency: 'gbp', metadata: { userId: 'user-fee', creditMinor: '1000' } } },
+    });
+    const out = await g.confirmTopUp({ payload: { rawBody: body, signature: sign(body) } });
+    expect(out).toMatchObject({ credited: true, userId: 'user-fee', settledMinor: 1000 }); // 1000, not 1036
   });
 
   it('falls back to client_reference_id when metadata has no userId', async () => {

@@ -348,11 +348,16 @@ export default function AccountPage() {
             <span className="label">Credit and billing</span>
             {billing.charging ? (
               <>
-                <p className="balance" data-testid="credit-balance">{formatMinor(billing.balanceMinor, billing.currency ?? 'GBP')}</p>
+                <p className="balance" data-testid="credit-balance">
+                  {billing.acuPriceMinor && billing.acuPriceMinor > 0
+                    ? `${Math.floor(billing.balanceMinor / billing.acuPriceMinor).toLocaleString('en-GB')} ACU`
+                    : formatMinor(billing.balanceMinor, billing.currency ?? 'GBP')}
+                  {billing.acuPriceMinor && billing.acuPriceMinor > 0 ? <span className="small"> ({formatMinor(billing.balanceMinor, billing.currency ?? 'GBP')})</span> : null}
+                </p>
                 <p className="small">
-                  OpennJob is pay-as-you-go: AI work (reading a job against your CV, drafting a statement, tailoring your CV) is charged
-                  from this balance{billing.markup ? `, at ${billing.markup}× the AI provider's own cost` : ''}. When it runs out, drafts
-                  are still made, without AI, and held for you until you have credit again — nothing is ever blocked or sent without you.
+                  OpennJob is pay-as-you-go. AI work (reading a job against your CV, drafting a statement, tailoring your CV) is charged
+                  from this balance in ACUs{billing.acuPriceMinor && billing.currency ? ` — ${Math.round(100 / billing.acuPriceMinor)} ACU = ${formatMinor(100, billing.currency)}` : billing.markup ? `, at ${billing.markup}× the AI provider's own cost` : ''}.
+                  When it runs out, drafts are still made, without AI, and held for you until you have credit again — nothing is ever blocked or sent without you.
                 </p>
               </>
             ) : (

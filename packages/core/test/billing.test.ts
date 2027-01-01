@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { balanceOf, DEFAULT_BILLING_MARKUP, formatMinor, priceTokens } from '../src/billing';
+import { balanceOf, DEFAULT_BILLING_MARKUP, formatMinor, priceTokens, priceAcus } from '../src/billing';
+import { computeAcu } from '../src/usage';
 import type { CreditEntry, RateCard } from '../src/billing';
 
 // Example rates only — not a real provider rate card. £3.00 per 1M input, £15.00 per 1M
@@ -27,6 +28,21 @@ describe('priceTokens', () => {
 
   it('a markup of 1 charges the provider cost with no margin', () => {
     expect(priceTokens(1_000_000, 0, { ...card, markup: 1 })).toBe(300);
+  });
+});
+
+describe('priceAcus (the owner model: £1 = 100 ACU, 1 penny per ACU)', () => {
+  it('charges the ACU count times the per-ACU price, rounded up', () => {
+    // 1 ACU = 1,000 tokens; at 1 penny per ACU, a 2,500-token call is 2.5 ACU -> ceil(2.5) = 3 pence.
+    expect(priceAcus(computeAcu(1500, 1000), 1)).toBe(3);
+    // 100 ACU = 100,000 tokens = £1.00 (100 pence).
+    expect(priceAcus(computeAcu(100_000, 0), 1)).toBe(100);
+  });
+
+  it('is zero for an empty, negative or non-finite call', () => {
+    expect(priceAcus(0, 1)).toBe(0);
+    expect(priceAcus(-5, 1)).toBe(0);
+    expect(priceAcus(Number.NaN, 1)).toBe(0);
   });
 });
 

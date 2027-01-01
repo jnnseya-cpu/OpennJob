@@ -24,6 +24,23 @@ export interface RateCard {
   currency: string;
   /** What the person pays per unit of the provider's cost. The owner's decision is 4. */
   markup: number;
+  /**
+   * When set, usage is charged per ACU at this many minor units per ACU, instead of `markup` ×
+   * provider token cost. This is the owner's published model: £1 = 100 ACU, i.e. 1 penny per ACU
+   * (`acuPriceMinor = 1`), a price that already bakes in the 4× markup over the provider's cost.
+   * One ACU is 1,000 tokens (`computeAcu`).
+   */
+  acuPriceMinor?: number;
+}
+
+/**
+ * The price to the person for one LLM call when charging per ACU, in minor units, rounded up (never
+ * round a charge down). Negative or non-finite ACU counts are treated as zero.
+ */
+export function priceAcus(acus: number, acuPriceMinor: number): number {
+  const units = Number.isFinite(acus) && acus > 0 ? acus : 0;
+  const priced = units * acuPriceMinor;
+  return priced > 0 ? Math.ceil(priced) : 0;
 }
 
 /**

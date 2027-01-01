@@ -33,6 +33,14 @@ export interface StripeGatewayDeps {
   now?: () => number;
   /** Max age of a webhook signature, in seconds (replay window). Default 300. */
   toleranceSeconds?: number;
+  /**
+   * The payment processing fee passed on to the person, so the amount they ask to add is the credit
+   * they receive and the fee is added on top at the till. Percent of the charge plus a fixed part
+   * in minor units; the charge is grossed up so that, after the fee, the requested credit remains.
+   * Both default to 0 (no fee added). Set them to your gateway's own pricing.
+   */
+  feePercent?: number;
+  feeFixedMinor?: number;
 }
 
 interface StripeCheckoutSession {
@@ -63,6 +71,8 @@ export class StripeGateway implements PaymentGatewayPort {
   private readonly fetchImpl: FetchLike;
   private readonly now: () => number;
   private readonly tolerance: number;
+  private readonly feePercent: number;
+  private readonly feeFixedMinor: number;
 
   constructor(deps: StripeGatewayDeps) {
     this.secretKey = deps.secretKey;
@@ -71,19 +81,35 @@ export class StripeGateway implements PaymentGatewayPort {
     this.fetchImpl = deps.fetch ?? ((url, init) => fetch(url, init) as unknown as Promise<FetchResponse>);
     this.now = deps.now ?? (() => Date.now());
     this.tolerance = deps.toleranceSeconds ?? 300;
+    this.feePercent = Number.isFinite(deps.feePercent) && (deps.feePercent ?? 0) >= 0 && (deps.feePercent ?? 0) < 100 ? (deps.feePercent as number) : 0;
+    this.feeFixedMinor = Number.isFinite(deps.feeFixedMinor) && (deps.feeFixedMinor ?? 0) >= 0 ? Math.round(deps.feeFixedMinor as number) : 0;
+  }
+
+  /**
+   * Gross up a requested credit so that, after the processing fee, the requested amount remains.
+   * charge = ceil((credit + fixed) / (1 − percent/100)). With no fee configured the charge equals
+   * the credit.
+   */
+  private grossUp(creditMinor: number): number {
+    if (this.feePercent === 0 && this.feeFixedMinor === 0) return creditMinor;
+    return Math.ceil((creditMinor + this.feeFixedMinor) / (1 - this.feePercent / 100));
   }
 
   async beginTopUp(input: { userId: string; amountMinor: number; currency: string }): Promise<{ reference: string; redirectUrl: string }> {
+    // The person receives `amountMinor` of credit; the processing fee is added on top at the till.
+    const creditMinor = input.amountMinor;
+    const chargeMinor = this.grossUp(creditMinor);
     const params = new URLSearchParams();
     params.set('mode', 'payment');
     params.set('success_url', `${this.appUrl}/account?topup=success`);
     params.set('cancel_url', `${this.appUrl}/account?topup=cancelled`);
     params.set('client_reference_id', input.userId);
     params.set('metadata[userId]', input.userId);
+    params.set('metadata[creditMinor]', String(creditMinor)); // credit the person gets, net of the fee
     params.set('line_items[0][quantity]', '1');
     params.set('line_items[0][price_data][currency]', input.currency.toLowerCase());
-    params.set('line_items[0][price_data][unit_amount]', String(input.amountMinor));
-    params.set('line_items[0][price_data][product_data][name]', 'OpennJob credit');
+    params.set('line_items[0][price_data][unit_amount]', String(chargeMinor));
+    params.set('line_items[0][price_data][product_data][name]', chargeMinor > creditMinor ? 'OpennJob credit (incl. payment fee)' : 'OpennJob credit');
 
     const res = await this.fetchImpl(STRIPE_API, {
       method: 'POST',
@@ -117,7 +143,10 @@ export class StripeGateway implements PaymentGatewayPort {
     if (session.payment_status !== 'paid') return { credited: false };
 
     const userId = session.metadata?.userId ?? session.client_reference_id ?? null;
-    const settledMinor = session.amount_total;
+    // Credit the amount the person asked for (net of the fee they also paid), not the grossed-up
+    // total Stripe charged. Fall back to the charged total if the credit note is somehow absent.
+    const creditFromMeta = Number(session.metadata?.creditMinor);
+    const settledMinor = Number.isInteger(creditFromMeta) && creditFromMeta > 0 ? creditFromMeta : session.amount_total;
     const currency = (session.currency ?? '').toUpperCase();
     if (!userId || typeof settledMinor !== 'number' || !Number.isInteger(settledMinor) || settledMinor <= 0 || !/^[A-Z]{3}$/.test(currency)) {
       return { credited: false };

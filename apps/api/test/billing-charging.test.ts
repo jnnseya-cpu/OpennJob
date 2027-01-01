@@ -75,6 +75,23 @@ describe('pay-as-you-go charging', () => {
     expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(100_000 + usage.reduce((a, e) => a + e.amountMinor, 0));
   });
 
+  it('charges per ACU when the rate card sets an ACU price (£1 = 100 ACU)', async () => {
+    const ACU_CARD: RateCard = { inputPerMillionMinor: 0, outputPerMillionMinor: 0, currency: 'GBP', markup: 4, acuPriceMinor: 1 };
+    t = await createTestApp({ sources: [], llm: scriptedLlm(), config: testConfig({ employerKey: EMPLOYER_KEY, rateCard: ACU_CARD }) });
+    await setUpPerson();
+    await t.deps.repository.appendCreditEntry({ id: 'grant-acu', userId: USER_ID, kind: 'grant', amountMinor: 100_000, currency: 'GBP', reference: 'operator', at: '2027-01-01T00:00:00.000Z' });
+    const job = await postNurseJob();
+
+    const app = (await t.api.post('/applications').send({ jobId: job.id, mode: 'auto' }).expect(201)).body as Application;
+    expect(app.statementSource).toBe('llm');
+
+    const usage = (await t.deps.repository.listCreditEntries(USER_ID) as CreditEntry[]).filter((e) => e.kind === 'usage');
+    expect(usage.length).toBeGreaterThan(0);
+    // Each debit is a whole number of pence (1 penny per ACU, rounded up) and the balance reconciles.
+    expect(usage.every((e) => e.amountMinor < 0 && Number.isInteger(e.amountMinor) && e.currency === 'GBP')).toBe(true);
+    expect(await t.deps.repository.creditBalanceMinor(USER_ID)).toBe(100_000 + usage.reduce((a, e) => a + e.amountMinor, 0));
+  });
+
   it('with a rate card and no credit, degrades to a no-AI draft held "no-credit" (never blocks)', async () => {
     t = await createTestApp({ sources: [], llm: scriptedLlm(), config: testConfig({ employerKey: EMPLOYER_KEY, rateCard: RATE_CARD }) });
     await setUpPerson();
