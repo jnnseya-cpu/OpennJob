@@ -58,6 +58,13 @@ export type IdPrefix =
   | 'xfer' // transfer-fee assessment
   | 'perm' // permanent offer / hire
   | 'after' // aftercare task
+  | 'wav' // work arrangement version (§19)
+  | 'paypub' // approved public pay projection
+  | 'proj' // public job projection
+  | 'savj' // saved job
+  | 'savs' // saved search
+  | 'alrt' // alert subscription
+  | 'unsub' // one-use unsubscribe token
   | 'run'; // agent run
 
 export function makeId(prefix: IdPrefix): string {

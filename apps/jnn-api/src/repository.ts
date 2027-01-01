@@ -17,6 +17,7 @@ import type { PrivacyRequest, Challenge } from './privacy-types';
 import type { JobBaseVersion, LocalCase, LocalClaim, LocalPolicyVersion } from './local-types';
 import type { AuthenticityVerification, IntegrityCase, IntegrityPolicyVersion } from './integrity-types';
 import type { FeeGuaranteeCase, PermanentHire, PermanentOffer, PlacementFeeObligation, RoleBlueprintV2, RouteApproval, TransferFeeAssessment } from './permanent-types';
+import type { AlertSubscription, PayPublicationRecord, PublicJobProjection, SavedJob, SavedSearch, WorkArrangementVersion } from './discovery-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -226,6 +227,30 @@ export interface JnnRepository {
   savePlacementFee(f: PlacementFeeObligation): Promise<void>;
   createFeeGuaranteeCase(c: FeeGuaranteeCase): Promise<void>;
   createTransferFeeAssessment(a: TransferFeeAssessment): Promise<void>;
+
+  // V6/V7 discovery (§19)
+  createWorkArrangementVersion(w: WorkArrangementVersion): Promise<void>;
+  getWorkArrangementVersion(id: string): Promise<WorkArrangementVersion | undefined>;
+  saveWorkArrangementVersion(w: WorkArrangementVersion): Promise<void>;
+  findApprovedWorkArrangement(requisitionId: string): Promise<WorkArrangementVersion | undefined>;
+  createPayPublication(p: PayPublicationRecord): Promise<void>;
+  findPayPublication(jobId: string): Promise<PayPublicationRecord | undefined>;
+  createPublicJobProjection(p: PublicJobProjection): Promise<void>;
+  getPublicJobProjection(id: string): Promise<PublicJobProjection | undefined>;
+  savePublicJobProjection(p: PublicJobProjection): Promise<void>;
+  findProjectionByJob(jobId: string): Promise<PublicJobProjection | undefined>;
+  listAllPublicProjections(): Promise<PublicJobProjection[]>;
+  createSavedJob(s: SavedJob): Promise<void>;
+  listSavedJobs(subject: string): Promise<SavedJob[]>;
+  deleteSavedJob(subject: string, jobId: string): Promise<void>;
+  createSavedSearch(s: SavedSearch): Promise<void>;
+  getSavedSearch(id: string): Promise<SavedSearch | undefined>;
+  listSavedSearches(subject: string): Promise<SavedSearch[]>;
+  createAlertSubscription(a: AlertSubscription): Promise<void>;
+  getAlertSubscription(id: string): Promise<AlertSubscription | undefined>;
+  saveAlertSubscription(a: AlertSubscription): Promise<void>;
+  listAlertSubscriptions(subject: string): Promise<AlertSubscription[]>;
+  findAlertByUnsubscribeToken(token: string): Promise<AlertSubscription | undefined>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -554,4 +579,40 @@ export class InMemoryJnnRepository implements JnnRepository {
   savePlacementFee = (f: PlacementFeeObligation): Promise<void> => this.put(this.placementFees, f);
   createFeeGuaranteeCase = (c: FeeGuaranteeCase): Promise<void> => this.put(this.feeGuaranteeCases, c);
   createTransferFeeAssessment = (a: TransferFeeAssessment): Promise<void> => this.put(this.transferFeeAssessments, a);
+
+  private readonly workArrangements = new Map<string, WorkArrangementVersion>();
+  private readonly payPublications = new Map<string, PayPublicationRecord>();
+  private readonly projections = new Map<string, PublicJobProjection>();
+  private readonly savedJobs = new Map<string, SavedJob>();
+  private readonly savedSearches = new Map<string, SavedSearch>();
+  private readonly alerts = new Map<string, AlertSubscription>();
+
+  createWorkArrangementVersion = (w: WorkArrangementVersion): Promise<void> => this.put(this.workArrangements, w);
+  getWorkArrangementVersion = (id: string): Promise<WorkArrangementVersion | undefined> => this.get(this.workArrangements, id);
+  saveWorkArrangementVersion = (w: WorkArrangementVersion): Promise<void> => this.put(this.workArrangements, w);
+  findApprovedWorkArrangement = (requisitionId: string): Promise<WorkArrangementVersion | undefined> =>
+    this.list(this.workArrangements, (w) => w.requisitionId === requisitionId && w.status === 'APPROVED' && w.supersededBy === null).then((xs) => xs[xs.length - 1]);
+  createPayPublication = (p: PayPublicationRecord): Promise<void> => this.put(this.payPublications, p);
+  findPayPublication = (jobId: string): Promise<PayPublicationRecord | undefined> =>
+    this.list(this.payPublications, (p) => p.jobId === jobId).then((xs) => xs[xs.length - 1]);
+  createPublicJobProjection = (p: PublicJobProjection): Promise<void> => this.put(this.projections, p);
+  getPublicJobProjection = (id: string): Promise<PublicJobProjection | undefined> => this.get(this.projections, id);
+  savePublicJobProjection = (p: PublicJobProjection): Promise<void> => this.put(this.projections, p);
+  findProjectionByJob = (jobId: string): Promise<PublicJobProjection | undefined> =>
+    this.list(this.projections, (p) => p.jobId === jobId).then((xs) => xs[xs.length - 1]);
+  listAllPublicProjections = (): Promise<PublicJobProjection[]> => this.list(this.projections, (p) => p.status === 'PUBLISHED');
+  createSavedJob = (s: SavedJob): Promise<void> => this.put(this.savedJobs, s);
+  listSavedJobs = (subject: string): Promise<SavedJob[]> => this.list(this.savedJobs, (s) => s.subject === subject);
+  deleteSavedJob = async (subject: string, jobId: string): Promise<void> => {
+    for (const [k, v] of this.savedJobs) if (v.subject === subject && v.jobId === jobId) this.savedJobs.delete(k);
+  };
+  createSavedSearch = (s: SavedSearch): Promise<void> => this.put(this.savedSearches, s);
+  getSavedSearch = (id: string): Promise<SavedSearch | undefined> => this.get(this.savedSearches, id);
+  listSavedSearches = (subject: string): Promise<SavedSearch[]> => this.list(this.savedSearches, (s) => s.subject === subject);
+  createAlertSubscription = (a: AlertSubscription): Promise<void> => this.put(this.alerts, a);
+  getAlertSubscription = (id: string): Promise<AlertSubscription | undefined> => this.get(this.alerts, id);
+  saveAlertSubscription = (a: AlertSubscription): Promise<void> => this.put(this.alerts, a);
+  listAlertSubscriptions = (subject: string): Promise<AlertSubscription[]> => this.list(this.alerts, (a) => a.subject === subject);
+  findAlertByUnsubscribeToken = (token: string): Promise<AlertSubscription | undefined> =>
+    this.list(this.alerts, (a) => a.unsubscribeToken === token).then((xs) => xs[0]);
 }

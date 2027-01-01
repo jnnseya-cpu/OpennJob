@@ -38,6 +38,8 @@ import { IntegrityController } from './integrity.controller';
 import { IntegrityService } from './integrity.service';
 import { PermanentController } from './permanent.controller';
 import { PermanentService } from './permanent.service';
+import { DiscoveryController } from './discovery.controller';
+import { DiscoveryService } from './discovery.service';
 import { SafeExceptionFilter } from './logging';
 
 /**
@@ -65,6 +67,7 @@ export class AppModule {
         LocalController,
         IntegrityController,
         PermanentController,
+        DiscoveryController,
       ],
       providers: [
         { provide: JNN_DEPS, useValue: deps },
@@ -88,6 +91,7 @@ export class AppModule {
         LocalService,
         IntegrityService,
         PermanentService,
+        DiscoveryService,
         { provide: APP_GUARD, useClass: JnnAuthGuard },
         { provide: APP_FILTER, useFactory: () => new SafeExceptionFilter(deps.logger) },
       ],

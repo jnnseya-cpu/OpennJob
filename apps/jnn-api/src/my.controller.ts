@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Post } from '@nestjs/common';
 import type { z } from 'zod';
 import { Actor, CurrentActor, Roles } from './auth';
 import { ApplicationService } from './application.service';
@@ -7,13 +7,15 @@ import { OfferService } from './offer.service';
 import { PrivacyService } from './privacy.service';
 import { LocalService } from './local.service';
 import { PermanentService } from './permanent.service';
+import { DiscoveryService } from './discovery.service';
 import type { Application } from './job-types';
 import type { Attempt } from './studio-types';
 import type { Offer } from './placement-types';
 import type { Challenge, PrivacyRequest } from './privacy-types';
 import type { LocalClaim } from './local-types';
 import type { PermanentOffer } from './permanent-types';
-import { ZodPipe, localClaimSchema, privacyRequestSchema, raiseChallengeSchema, respondPermanentOfferSchema, saveResponseSchema } from './schemas';
+import type { AlertSubscription, SavedJob, SavedSearch } from './discovery-types';
+import { ZodPipe, createAlertSchema, localClaimSchema, privacyRequestSchema, raiseChallengeSchema, respondPermanentOfferSchema, saveJobSchema, saveResponseSchema } from './schemas';
 
 /**
  * A candidate's own applications and test attempts (R03/R04, §14.7). Everything is scoped to the
@@ -28,6 +30,7 @@ export class MyController {
     @Inject(PrivacyService) private readonly privacy: PrivacyService,
     @Inject(LocalService) private readonly local: LocalService,
     @Inject(PermanentService) private readonly permanent: PermanentService,
+    @Inject(DiscoveryService) private readonly discovery: DiscoveryService,
   ) {}
 
   @Get('applications')
@@ -90,6 +93,48 @@ export class MyController {
   @Post('permanent-offers/:id/respond')
   respondPermanentOffer(@CurrentActor() actor: Actor, @Param('id') id: string, @Body(new ZodPipe(respondPermanentOfferSchema)) body: z.infer<typeof respondPermanentOfferSchema>): Promise<PermanentOffer> {
     return this.permanent.respondToOffer(actor, id, body.accept);
+  }
+
+  @Roles('candidate')
+  @Post('saved-jobs')
+  saveJob(@CurrentActor() actor: Actor, @Body(new ZodPipe(saveJobSchema)) body: z.infer<typeof saveJobSchema>): Promise<SavedJob> {
+    return this.discovery.saveJob(actor, body.jobId);
+  }
+
+  @Roles('candidate')
+  @Get('saved-jobs')
+  listSavedJobs(@CurrentActor() actor: Actor): Promise<SavedJob[]> {
+    return this.discovery.listSavedJobs(actor);
+  }
+
+  @Roles('candidate')
+  @Delete('saved-jobs/:jobId')
+  unsaveJob(@CurrentActor() actor: Actor, @Param('jobId') jobId: string): Promise<{ removed: true }> {
+    return this.discovery.unsaveJob(actor, jobId).then(() => ({ removed: true as const }));
+  }
+
+  @Roles('candidate')
+  @Post('saved-searches')
+  saveSearch(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<SavedSearch> {
+    return this.discovery.saveSearch(actor, body ?? {});
+  }
+
+  @Roles('candidate')
+  @Get('saved-searches')
+  listSavedSearches(@CurrentActor() actor: Actor): Promise<SavedSearch[]> {
+    return this.discovery.listSavedSearches(actor);
+  }
+
+  @Roles('candidate')
+  @Post('alerts')
+  createAlert(@CurrentActor() actor: Actor, @Body(new ZodPipe(createAlertSchema)) body: z.infer<typeof createAlertSchema>): Promise<AlertSubscription> {
+    return this.discovery.createAlert(actor, body.savedSearchId, body.channel, body.frequency);
+  }
+
+  @Roles('candidate')
+  @Get('alerts')
+  listAlerts(@CurrentActor() actor: Actor): Promise<AlertSubscription[]> {
+    return this.discovery.listAlerts(actor);
   }
 
   @Roles('candidate')

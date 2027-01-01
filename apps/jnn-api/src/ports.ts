@@ -29,6 +29,21 @@ export const notConnectedComms: CommsPort = {
   send: () => Promise.resolve({ accepted: true, providerRef: null, note: 'Queued in the sandbox outbox; no live delivery provider is connected.' }),
 };
 
+/** Coarse public-area geocoding (§19 JF03). A provider seam, NOT-CONNECTED in the sandbox. */
+export interface GeoPoint {
+  lat: number;
+  lon: number;
+}
+export interface GeocodePort {
+  readonly connected: boolean;
+  /** Resolve a coarse public-area token (e.g. "GB-leeds") to an approximate centroid, or null. */
+  resolve(token: string): Promise<GeoPoint | null>;
+}
+export const notConnectedGeocode: GeocodePort = {
+  connected: false,
+  resolve: () => Promise.resolve(null),
+};
+
 export type ChannelStatus = 'live' | 'unknown' | 'closed';
 
 export interface PublishChannelResult {

@@ -406,3 +406,25 @@ export const recordInvoiceSchema = z.object({ invoiceRef: idText }).strict();
 export const guaranteeCreditSchema = z.object({ rebateBps: bps, reason: text(1000) }).strict();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date yyyy-mm-dd');
 export const transferAssessSchema = z.object({ firstStartDate: isoDate, lastWorkedDate: isoDate, longestGapDays: z.number().int().min(0).max(3650).optional() }).strict();
+
+// ---- §19: work arrangement, discovery, saved items ----
+
+const nullableRef = z.string().trim().max(80).regex(/^[A-Za-z0-9_-]{1,80}$/).nullable();
+export const draftWorkArrangementSchema = z
+  .object({
+    workArrangement: z.enum(['ONSITE', 'HYBRID', 'REMOTE']),
+    baseRef: nullableRef,
+    basePurpose: z.enum(['ATTENDANCE', 'ORGANISATIONAL', 'NONE_APPROVED_ALTERNATIVE']),
+    publicAreaToken: z.string().trim().max(80).regex(/^[A-Za-z0-9_-]{1,80}$/).nullable(),
+    baseLat: z.number().min(-90).max(90).nullable(),
+    baseLon: z.number().min(-180).max(180).nullable(),
+    remoteTerritory: z.string().trim().max(80).nullable(),
+    attendanceCadence: z.enum(['REGULAR_ONSITE', 'HYBRID_AGREED', 'NO_ROUTINE_ATTENDANCE', 'OCCASIONAL_AGREED']),
+    legallyApprovedLocalPolicy: z.enum(['REQUIRED_30_MILE', 'REVIEW_REQUIRED', 'APPROVED_LAWFUL_ALTERNATIVE', 'NOT_JNN_POLICY']),
+    approvedReviewRef: idText,
+  })
+  .strict();
+
+export const publishProjectionSchema = z.object({ sector: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]{1,80}$/) }).strict();
+export const saveJobSchema = z.object({ jobId: idText }).strict();
+export const createAlertSchema = z.object({ savedSearchId: idText, channel: z.enum(['EMAIL', 'SMS']), frequency: z.enum(['INSTANT', 'DAILY', 'WEEKLY', 'PAUSED']) }).strict();
