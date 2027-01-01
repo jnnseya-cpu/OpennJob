@@ -64,7 +64,8 @@ export default function HowItWorksPage() {
 
       <h3>On your phone</h3>
       <p>
-        Everything above works in your phone’s browser — there is <b>no app to install</b> (you can “Add to Home Screen” for an icon if you like).
+        Everything above works in your phone’s browser. OpennJob is also an <b>installable app</b> (a PWA): use
+        “Install app” / “Add to Home Screen” and it opens full-screen with its own icon, like any other app — no app store needed.
       </p>
       <ul>
         <li><b>Set up and find jobs:</b> upload or paste your CV, set preferences, then <i>Look for jobs</i> and <i>Run agent</i>. The finding, scoring and writing all happen on our servers, so your phone just waits a moment.</li>

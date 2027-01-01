@@ -1,0 +1,16 @@
+{
+  "name": "OpennJob",
+  "short_name": "OpennJob",
+  "description": "Find jobs that fit your CV, review each application, and stay in control of what is sent.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#1a3c8a",
+  "icons": [
+    { "src": "/brand/opennjob-logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/opennjob-logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/opennjob-logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
