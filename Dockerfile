@@ -33,7 +33,11 @@ COPY packages/core/package.json packages/core/
 COPY apps/api/package.json apps/api/
 COPY apps/extension/package.json apps/extension/
 COPY apps/web/package.json apps/web/
-RUN npm ci --omit=dev --no-audit --no-fund -w @opennjob/core -w @opennjob/api
+# npm ci follows the lockfile's layout: a dependency that cannot hoist to the root
+# (e.g. nodemailer, which smtp-server shadows) is installed under the workspace's own
+# node_modules. Ensure those dirs always exist so the runtime stage can copy them.
+RUN npm ci --omit=dev --no-audit --no-fund -w @opennjob/core -w @opennjob/api \
+ && mkdir -p apps/api/node_modules packages/core/node_modules
 
 # ---- runtime -----------------------------------------------------------------------
 FROM node:${NODE_VERSION}-bookworm-slim AS runtime
@@ -42,6 +46,10 @@ ENV NODE_ENV=production \
     PORT=8080
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
+# Workspace-local node_modules for dependencies that do not hoist to the root
+# (e.g. apps/api/node_modules/nodemailer). Without these the API cannot require them.
+COPY --from=deps /app/apps/api/node_modules apps/api/node_modules
+COPY --from=deps /app/packages/core/node_modules packages/core/node_modules
 COPY --from=deps /app/package.json package.json
 COPY --from=build /app/packages/core/package.json packages/core/package.json
 COPY --from=build /app/packages/core/dist packages/core/dist
