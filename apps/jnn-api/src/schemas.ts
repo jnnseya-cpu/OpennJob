@@ -371,3 +371,38 @@ export const integrityReviewSchema = z
   })
   .strict();
 export const authenticitySchema = z.object({ freshItemVersion: idText, responseRef: idText, expiresAt: isoDateTime }).strict();
+
+// ---- §16: permanent / fixed-term / internal recruitment ----
+
+const pence = z.number().int().min(0).max(1_000_000_000);
+const bps = z.number().int().min(0).max(10000);
+
+export const approveRouteSchema = z
+  .object({
+    route: z.enum(['TEMP_DIRECT_PAYE', 'TEMP_UMBRELLA', 'PERMANENT_EXTERNAL_INTRODUCTION', 'FIXED_TERM_EXTERNAL_DIRECT_HIRE', 'PERMANENT_INTERNAL_GROUP_HIRE', 'TEMP_TO_PERM_CONVERSION']),
+    employingEntityRef: idText,
+    salaryPence: pence.nullable(),
+    currency: z.string().trim().length(3),
+    feeBps: bps.nullable(),
+  })
+  .strict();
+
+export const approveBlueprintV2Schema = z
+  .object({
+    sections: z.array(z.object({ section: z.enum(['CV', 'APPLICATION', 'COMPETENCY', 'BEHAVIOUR', 'TECHNICAL']), weight: z.number().int().min(0).max(100) })).length(5),
+    responsibilitiesRef: idText,
+  })
+  .strict();
+
+export const extendPermanentOfferSchema = z
+  .object({ salaryPence: pence.refine((n) => n > 0, 'salary must be positive'), currency: z.string().trim().length(3), startDate: isoDateTime, probationMonths: z.number().int().min(0).max(24) })
+  .strict();
+
+export const respondPermanentOfferSchema = z.object({ accept: z.boolean() }).strict();
+export const employerDecisionSchema = z.object({ accepted: z.boolean() }).strict();
+export const permanentStartSchema = z.object({ startDate: isoDateTime }).strict();
+export const proposeFeeSchema = z.object({ feeBps: bps.optional(), vatBps: bps, trigger: z.enum(['ON_SIGNATURE', 'ON_MILESTONE', 'ON_CONFIRMED_START']) }).strict();
+export const recordInvoiceSchema = z.object({ invoiceRef: idText }).strict();
+export const guaranteeCreditSchema = z.object({ rebateBps: bps, reason: text(1000) }).strict();
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be an ISO date yyyy-mm-dd');
+export const transferAssessSchema = z.object({ firstStartDate: isoDate, lastWorkedDate: isoDate, longestGapDays: z.number().int().min(0).max(3650).optional() }).strict();

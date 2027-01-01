@@ -6,12 +6,14 @@ import { AssessmentDeliveryService, type CandidateAttemptView } from './assessme
 import { OfferService } from './offer.service';
 import { PrivacyService } from './privacy.service';
 import { LocalService } from './local.service';
+import { PermanentService } from './permanent.service';
 import type { Application } from './job-types';
 import type { Attempt } from './studio-types';
 import type { Offer } from './placement-types';
 import type { Challenge, PrivacyRequest } from './privacy-types';
 import type { LocalClaim } from './local-types';
-import { ZodPipe, localClaimSchema, privacyRequestSchema, raiseChallengeSchema, saveResponseSchema } from './schemas';
+import type { PermanentOffer } from './permanent-types';
+import { ZodPipe, localClaimSchema, privacyRequestSchema, raiseChallengeSchema, respondPermanentOfferSchema, saveResponseSchema } from './schemas';
 
 /**
  * A candidate's own applications and test attempts (R03/R04, §14.7). Everything is scoped to the
@@ -25,6 +27,7 @@ export class MyController {
     @Inject(OfferService) private readonly offers: OfferService,
     @Inject(PrivacyService) private readonly privacy: PrivacyService,
     @Inject(LocalService) private readonly local: LocalService,
+    @Inject(PermanentService) private readonly permanent: PermanentService,
   ) {}
 
   @Get('applications')
@@ -81,6 +84,12 @@ export class MyController {
   @Post('applications/:id/offer/decline')
   declineOffer(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<Offer> {
     return this.offers.respond(actor.subject, id, false);
+  }
+
+  @Roles('candidate')
+  @Post('permanent-offers/:id/respond')
+  respondPermanentOffer(@CurrentActor() actor: Actor, @Param('id') id: string, @Body(new ZodPipe(respondPermanentOfferSchema)) body: z.infer<typeof respondPermanentOfferSchema>): Promise<PermanentOffer> {
+    return this.permanent.respondToOffer(actor, id, body.accept);
   }
 
   @Roles('candidate')

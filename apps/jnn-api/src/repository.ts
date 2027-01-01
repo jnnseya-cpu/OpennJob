@@ -16,6 +16,7 @@ import type { CommsMessage } from './comms-types';
 import type { PrivacyRequest, Challenge } from './privacy-types';
 import type { JobBaseVersion, LocalCase, LocalClaim, LocalPolicyVersion } from './local-types';
 import type { AuthenticityVerification, IntegrityCase, IntegrityPolicyVersion } from './integrity-types';
+import type { FeeGuaranteeCase, PermanentHire, PermanentOffer, PlacementFeeObligation, RoleBlueprintV2, RouteApproval, TransferFeeAssessment } from './permanent-types';
 
 /**
  * Persistence seam for JNN-R. The sandbox uses an in-memory implementation; a PostgreSQL
@@ -207,6 +208,24 @@ export interface JnnRepository {
   createAuthenticityVerification(v: AuthenticityVerification): Promise<void>;
   getAuthenticityVerification(id: string): Promise<AuthenticityVerification | undefined>;
   saveAuthenticityVerification(v: AuthenticityVerification): Promise<void>;
+
+  // Permanent / fixed-term / internal recruitment (§16)
+  createRouteApproval(r: RouteApproval): Promise<void>;
+  findRouteApproval(requisitionId: string): Promise<RouteApproval | undefined>;
+  createRoleBlueprintV2(b: RoleBlueprintV2): Promise<void>;
+  findRoleBlueprintV2(requisitionId: string): Promise<RoleBlueprintV2 | undefined>;
+  createPermanentOffer(o: PermanentOffer): Promise<void>;
+  getPermanentOffer(id: string): Promise<PermanentOffer | undefined>;
+  savePermanentOffer(o: PermanentOffer): Promise<void>;
+  createPermanentHire(h: PermanentHire): Promise<void>;
+  getPermanentHire(id: string): Promise<PermanentHire | undefined>;
+  savePermanentHire(h: PermanentHire): Promise<void>;
+  findPermanentHireByApplication(applicationId: string): Promise<PermanentHire | undefined>;
+  createPlacementFee(f: PlacementFeeObligation): Promise<void>;
+  getPlacementFee(id: string): Promise<PlacementFeeObligation | undefined>;
+  savePlacementFee(f: PlacementFeeObligation): Promise<void>;
+  createFeeGuaranteeCase(c: FeeGuaranteeCase): Promise<void>;
+  createTransferFeeAssessment(a: TransferFeeAssessment): Promise<void>;
 }
 
 const clone = <T>(value: T): T => structuredClone(value);
@@ -507,4 +526,32 @@ export class InMemoryJnnRepository implements JnnRepository {
   createAuthenticityVerification = (v: AuthenticityVerification): Promise<void> => this.put(this.authenticityVerifications, v);
   getAuthenticityVerification = (id: string): Promise<AuthenticityVerification | undefined> => this.get(this.authenticityVerifications, id);
   saveAuthenticityVerification = (v: AuthenticityVerification): Promise<void> => this.put(this.authenticityVerifications, v);
+
+  private readonly routeApprovals = new Map<string, RouteApproval>();
+  private readonly roleBlueprintsV2 = new Map<string, RoleBlueprintV2>();
+  private readonly permanentOffers = new Map<string, PermanentOffer>();
+  private readonly permanentHires = new Map<string, PermanentHire>();
+  private readonly placementFees = new Map<string, PlacementFeeObligation>();
+  private readonly feeGuaranteeCases = new Map<string, FeeGuaranteeCase>();
+  private readonly transferFeeAssessments = new Map<string, TransferFeeAssessment>();
+
+  createRouteApproval = (r: RouteApproval): Promise<void> => this.put(this.routeApprovals, r);
+  findRouteApproval = (requisitionId: string): Promise<RouteApproval | undefined> =>
+    this.list(this.routeApprovals, (r) => r.requisitionId === requisitionId).then((xs) => xs[xs.length - 1]);
+  createRoleBlueprintV2 = (b: RoleBlueprintV2): Promise<void> => this.put(this.roleBlueprintsV2, b);
+  findRoleBlueprintV2 = (requisitionId: string): Promise<RoleBlueprintV2 | undefined> =>
+    this.list(this.roleBlueprintsV2, (b) => b.requisitionId === requisitionId).then((xs) => xs[xs.length - 1]);
+  createPermanentOffer = (o: PermanentOffer): Promise<void> => this.put(this.permanentOffers, o);
+  getPermanentOffer = (id: string): Promise<PermanentOffer | undefined> => this.get(this.permanentOffers, id);
+  savePermanentOffer = (o: PermanentOffer): Promise<void> => this.put(this.permanentOffers, o);
+  createPermanentHire = (h: PermanentHire): Promise<void> => this.put(this.permanentHires, h);
+  getPermanentHire = (id: string): Promise<PermanentHire | undefined> => this.get(this.permanentHires, id);
+  savePermanentHire = (h: PermanentHire): Promise<void> => this.put(this.permanentHires, h);
+  findPermanentHireByApplication = (applicationId: string): Promise<PermanentHire | undefined> =>
+    this.list(this.permanentHires, (h) => h.applicationId === applicationId).then((xs) => xs[xs.length - 1]);
+  createPlacementFee = (f: PlacementFeeObligation): Promise<void> => this.put(this.placementFees, f);
+  getPlacementFee = (id: string): Promise<PlacementFeeObligation | undefined> => this.get(this.placementFees, id);
+  savePlacementFee = (f: PlacementFeeObligation): Promise<void> => this.put(this.placementFees, f);
+  createFeeGuaranteeCase = (c: FeeGuaranteeCase): Promise<void> => this.put(this.feeGuaranteeCases, c);
+  createTransferFeeAssessment = (a: TransferFeeAssessment): Promise<void> => this.put(this.transferFeeAssessments, a);
 }

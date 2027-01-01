@@ -64,6 +64,8 @@ export type Capability =
   | 'local:policy'
   | 'local:verify'
   | 'integrity:review'
+  | 'permanent:manage'
+  | 'finance:manage'
   | 'audit:read'
   | 'candidate:self';
 
@@ -80,6 +82,7 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
     'review:decide',
     'interview:authorise',
     'comms:send',
+    'permanent:manage',
   ],
   operations_lead: [
     'crm:write',
@@ -103,6 +106,8 @@ const CAPABILITIES: Record<JnnRole, readonly Capability[]> = {
     'local:policy',
     'local:verify',
     'integrity:review',
+    'permanent:manage',
+    'finance:manage',
     'audit:read',
   ],
   client_hirer_reviewer: [],
