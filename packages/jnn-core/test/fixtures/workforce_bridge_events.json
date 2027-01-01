@@ -1,0 +1,180 @@
+[
+  {
+    "event_id": "evt_synthetic_01",
+    "type": "RateQuoteApproved.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "quote_direct",
+    "aggregate_version": 1,
+    "occurred_at": "2027-01-04T09:01:00Z",
+    "correlation_id": "corr_demo_01",
+    "causation_id": null,
+    "data": {
+      "quote_id": "quote_direct",
+      "quote_version": 1,
+      "route": "DIRECT_PAYE_SUPPLY",
+      "employer_ref": "emp_jnn_global_demo",
+      "client_ref": "hirer_demo",
+      "requisition_ref": "req_direct",
+      "valid_until": "2027-01-18T00:00:00Z",
+      "worker_rate_type": "GROSS_PAY",
+      "worker_rate_pence": 2000,
+      "rate_unit": "HOUR",
+      "currency": "GBP"
+    }
+  },
+  {
+    "event_id": "evt_synthetic_02",
+    "type": "PlacementRequested.v1",
+    "schema_version": 1,
+    "producer": "JNN_R",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "intent_direct",
+    "aggregate_version": 1,
+    "occurred_at": "2027-01-04T09:02:00Z",
+    "correlation_id": "corr_demo_01",
+    "causation_id": "evt_synthetic_01",
+    "data": {
+      "intent_id": "intent_direct",
+      "application_ref": "application_direct",
+      "requisition_ref": "req_direct",
+      "transfer_token": "SYNTHETIC_NON_REDEEMABLE_001",
+      "client_ref": "hirer_demo",
+      "employer_ref": "emp_jnn_global_demo",
+      "route": "DIRECT_PAYE_SUPPLY",
+      "quote_id": "quote_direct",
+      "quote_version": 1,
+      "start_date": "2027-01-11",
+      "decision_ref": "decision_human_1",
+      "notice_ref": "notice_1",
+      "sharing_basis_ref": "basis_1",
+      "kid_evidence_ref": "kid_1"
+    }
+  },
+  {
+    "event_id": "evt_synthetic_03",
+    "type": "PlacementAccepted.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "intent_direct",
+    "aggregate_version": 2,
+    "occurred_at": "2027-01-04T09:03:00Z",
+    "correlation_id": "corr_demo_01",
+    "causation_id": "evt_synthetic_02",
+    "data": {
+      "intent_id": "intent_direct",
+      "assignment_ref": "asgn_direct",
+      "employment_ref": "episode_direct",
+      "readiness": "PENDING_CHECKS"
+    }
+  },
+  {
+    "event_id": "evt_synthetic_04",
+    "type": "AssignmentReadinessChanged.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "asgn_direct",
+    "aggregate_version": 1,
+    "occurred_at": "2027-01-04T09:04:00Z",
+    "correlation_id": "corr_demo_01",
+    "causation_id": "evt_synthetic_03",
+    "data": {
+      "assignment_ref": "asgn_direct",
+      "readiness": "READY_TO_START",
+      "as_of": "2027-01-04T09:04:00Z",
+      "blockers": []
+    }
+  },
+  {
+    "event_id": "evt_synthetic_05",
+    "type": "AssignmentStarted.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "asgn_direct",
+    "aggregate_version": 2,
+    "occurred_at": "2027-01-11T08:00:00Z",
+    "correlation_id": "corr_demo_01",
+    "causation_id": "evt_synthetic_04",
+    "data": {
+      "assignment_ref": "asgn_direct",
+      "effective_date": "2027-01-11"
+    }
+  },
+  {
+    "event_id": "evt_synthetic_06",
+    "type": "RateQuoteApproved.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "quote_umb",
+    "aggregate_version": 1,
+    "occurred_at": "2027-01-04T09:06:00Z",
+    "correlation_id": "corr_demo_02",
+    "causation_id": null,
+    "data": {
+      "quote_id": "quote_umb",
+      "quote_version": 1,
+      "route": "UMBRELLA_EMPLOYMENT_SUPPLY",
+      "employer_ref": "emp_future_demo",
+      "client_ref": "hirer_demo2",
+      "requisition_ref": "req_umb",
+      "valid_until": "2027-01-18T00:00:00Z",
+      "worker_rate_type": "UMBRELLA_ASSIGNMENT_FUNDING",
+      "worker_rate_pence": 65000,
+      "rate_unit": "DAY",
+      "currency": "GBP"
+    }
+  },
+  {
+    "event_id": "evt_synthetic_07",
+    "type": "PlacementRequested.v1",
+    "schema_version": 1,
+    "producer": "JNN_R",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "intent_umb",
+    "aggregate_version": 1,
+    "occurred_at": "2027-01-04T09:07:00Z",
+    "correlation_id": "corr_demo_02",
+    "causation_id": "evt_synthetic_06",
+    "data": {
+      "intent_id": "intent_umb",
+      "application_ref": "application_umb",
+      "requisition_ref": "req_umb",
+      "transfer_token": "SYNTHETIC_NON_REDEEMABLE_002",
+      "client_ref": "hirer_demo2",
+      "employer_ref": "emp_future_demo",
+      "agency_ref": "agency_demo",
+      "route": "UMBRELLA_EMPLOYMENT_SUPPLY",
+      "quote_id": "quote_umb",
+      "quote_version": 1,
+      "start_date": "2027-01-11",
+      "decision_ref": "decision_human_2",
+      "notice_ref": "notice_2",
+      "sharing_basis_ref": "basis_2",
+      "chain_version": 2
+    }
+  },
+  {
+    "event_id": "evt_synthetic_08",
+    "type": "PlacementBlocked.v1",
+    "schema_version": 1,
+    "producer": "VERYX",
+    "tenant_link_id": "link_demo",
+    "aggregate_id": "intent_umb",
+    "aggregate_version": 2,
+    "occurred_at": "2027-01-04T09:08:00Z",
+    "correlation_id": "corr_demo_02",
+    "causation_id": "evt_synthetic_07",
+    "data": {
+      "intent_id": "intent_umb",
+      "blockers": [
+        "KID_REVIEW",
+        "LEGAL_ROUTE_REVIEW"
+      ]
+    }
+  }
+]

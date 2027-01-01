@@ -22,7 +22,11 @@ decisions (a real domain, an identity provider, comms/AI providers, legal sign-o
   gateway envelope may carry a field that would debit an applicant's credit (JNN is free to
   candidates and never invokes pay-as-you-go billing).
 
-The optional VERYX workforce bridge is a separate concern and is not enabled here.
+- **The optional VERYX workforce bridge** (`bridge.ts`) — the external employer-handoff event
+  envelope. This is the one place VERYX appears, as the external counterparty, not as a product of
+  JNN-R. It is **off by default** (`BRIDGE_ENABLED = false`, `assertBridgeEnabled` gates any
+  processing); its `data` schemas are closed, so no raw CV, passport, NI, bank, medical or tax
+  detail can travel in an event.
 
 ## What this package is not
 
@@ -40,6 +44,7 @@ src/
   ai-request.ts      shared AI provider gateway request envelope
   comms-command.ts   shared communications gateway command
   assessment.ts      assessment result contract + deterministic scoring
+  bridge.ts          optional VERYX workforce bridge event envelope (off by default)
   index.ts           public surface
 test/
   fixtures/          the JNN developer pack's synthetic examples

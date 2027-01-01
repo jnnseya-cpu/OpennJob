@@ -22,3 +22,6 @@ export type { SharedCommsCommand, CommsPurpose, CommsChannel } from './comms-com
 
 export { scoreAssessment, validateAssessmentResult, CRITERION_SECTIONS, CRITERION_STATUSES, TEST_COMPLETIONS, RECOMMENDATIONS } from './assessment';
 export type { AssessmentResult, CriterionResult, ScoreSummary, SourceRef, CriterionSection, CriterionStatus, TestCompletion, Recommendation } from './assessment';
+
+export { validateBridgeEvent, assertBridgeEnabled, BRIDGE_ENABLED, BRIDGE_PRODUCERS, BRIDGE_EVENT_TYPES } from './bridge';
+export type { BridgeEvent, BridgeProducer, BridgeEventType } from './bridge';
